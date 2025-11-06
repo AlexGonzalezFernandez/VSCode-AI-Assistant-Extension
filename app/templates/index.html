@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>AI Code Refactor</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+    <h1>🤖 AI-Assisted Code Refactor</h1>
+    
+    <form method="POST">
+        <label for="original_code">Original Code Snippet:</label><br>
+        <textarea id="original_code" name="original_code" rows="10" cols="60" required>{{ original_code if original_code else '' }}</textarea><br><br>
+        
+        <label for="user_prompt">Refactoring Instructions:</label><br>
+        <textarea id="user_prompt" name="user_prompt" rows="4" cols="60" required>{{ user_prompt if user_prompt else '' }}</textarea><br><br>
+        
+        <input type="submit" value="Refactor Code">
+    </form>
+    
+    {% if refactored_code %}
+        <h2>✨ Refactored Code:</h2>
+        <pre><code>{{ refactored_code }}</code></pre>
+    {% endif %}
+</body>
+</html>
