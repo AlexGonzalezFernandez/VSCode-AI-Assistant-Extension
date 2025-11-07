@@ -17,7 +17,7 @@
     "commands": [
       {
         "command": "extension.handleSelection",
-        "title": "Mit Auswahl arbeiten"
+        "title": "Adjust the selected Code with Ottagen"
       }
     ],
     "menus": {
