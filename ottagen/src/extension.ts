@@ -86,7 +86,7 @@ async function streamIntoEditor(
     pos = advancePosition(editor.document, pos, ch);
 
     // small delay to make it look like streaming/typing
-    await delay(70);
+    await delay(70);//
   }
 }
 
