@@ -1,4 +1,10 @@
 import * as vscode from 'vscode';
+import * as http from 'http';
+import * as https from 'https';
+import { URL } from 'url';
+
+// Flask läuft hier:
+const BACKEND_STREAM_URL = 'http://127.0.0.1:5000/generate-stream';
 
 export function activate(context: vscode.ExtensionContext) {
   const disposable = vscode.commands.registerCommand(
@@ -16,7 +22,14 @@ export function activate(context: vscode.ExtensionContext) {
       const originalEditor = editor; // keep reference
       const languageId = editor.document.languageId;
 
-      // highlight (pre-change)
+      // NEW: Track history for revert functionality
+      let changeHistory: Array<{
+        range: vscode.Range;
+        oldText: string;
+        newText: string;
+      }> = [];
+
+      // 1) highlight selection
       const selectionDecoration = vscode.window.createTextEditorDecorationType({
         backgroundColor: 'rgba(56, 189, 248, 0.15)',
         border: '1px solid rgba(56, 189, 248, 0.4)',
@@ -25,7 +38,20 @@ export function activate(context: vscode.ExtensionContext) {
       originalEditor.setDecorations(selectionDecoration, [selectionRange]);
       context.subscriptions.push(selectionDecoration);
 
-      // decoration for changed code (post-change)
+      // 2) little cursor at start of selection
+      const selectionCursorDecoration = vscode.window.createTextEditorDecorationType({
+        borderColor: '#38bdf8',
+        borderStyle: 'solid',
+        borderWidth: '0 0 0 2px',
+        overviewRulerColor: 'rgba(56, 189, 248, 0.5)',
+        overviewRulerLane: vscode.OverviewRulerLane.Center
+      });
+      originalEditor.setDecorations(selectionCursorDecoration, [
+        new vscode.Range(selectionRange.start, selectionRange.start)
+      ]);
+      context.subscriptions.push(selectionCursorDecoration);
+
+      // 3) changed code decoration
       const changedDecoration = vscode.window.createTextEditorDecorationType({
         backgroundColor: 'rgba(34, 197, 94, 0.15)',
         border: '1px solid rgba(34, 197, 94, 0.5)',
@@ -33,7 +59,7 @@ export function activate(context: vscode.ExtensionContext) {
       });
       context.subscriptions.push(changedDecoration);
 
-      // create webview panel
+      // create webview
       const panel = vscode.window.createWebviewPanel(
         'ottagenChat',
         'Ottagen Chat',
@@ -45,42 +71,132 @@ export function activate(context: vscode.ExtensionContext) {
 
       panel.webview.html = getWebviewContent(selectedText);
 
-      // tell the webview what language we are in
+      // send language
       panel.webview.postMessage({
         command: 'setLang',
         lang: languageId
       });
 
-      // when the panel is closed -> clear highlight
+      // clear everything on close
       panel.onDidDispose(() => {
         if (!originalEditor.document.isClosed) {
           originalEditor.setDecorations(selectionDecoration, []);
+          originalEditor.setDecorations(selectionCursorDecoration, []);
           originalEditor.setDecorations(changedDecoration, []);
         }
       });
 
-      // Webview -> Extension
+      // listen to webview
       panel.webview.onDidReceiveMessage(
         async message => {
           switch (message.command) {
-            // main chat input
+
+            case 'previewChange': {
+                const userMsg = (message.text ?? '').trim();
+                const mode = message.mode ?? 'replace';
+                try {
+                  const previewText = await getBackendPreview(selectedText, userMsg);
+                  
+                  panel.webview.postMessage({
+                    command: 'showProposal',
+                    text: previewText,
+                    mode: mode
+                  });
+                } catch (err: any) {
+                  panel.webview.postMessage({
+                    command: 'reply',
+                    text: `Preview failed: ${err?.message ?? 'error'}`
+                  });
+                }
+                return;
+              }
+            case 'revert': {
+              if (changeHistory.length === 0) {
+                panel.webview.postMessage({
+                  command: 'reply',
+                  text: 'No changes to revert.'
+                });
+                return;
+              }
+
+              if (!originalEditor.document.isClosed) {
+                // Get the last change
+                const lastChange = changeHistory[changeHistory.length - 1];
+                
+                // Calculate the current range (might have shifted due to edits)
+                const currentText = originalEditor.document.getText();
+                const startOffset = originalEditor.document.offsetAt(lastChange.range.start);
+                const endOffset = startOffset + lastChange.newText.length;
+                const currentRange = new vscode.Range(
+                  originalEditor.document.positionAt(startOffset),
+                  originalEditor.document.positionAt(endOffset)
+                );
+                
+                // Revert the change
+                await originalEditor.edit(editBuilder => {
+                  editBuilder.replace(currentRange, lastChange.oldText);
+                });
+
+                // Clear decorations
+                originalEditor.setDecorations(changedDecoration, []);
+                
+                // Restore original selection highlight
+                originalEditor.setDecorations(selectionDecoration, [selectionRange]);
+                originalEditor.setDecorations(selectionCursorDecoration, [
+                  new vscode.Range(selectionRange.start, selectionRange.start)
+                ]);
+
+                // Remove from history
+                changeHistory.pop();
+
+                // Update revert button state
+                panel.webview.postMessage({
+                  command: 'enableRevert',
+                  canRevert: changeHistory.length > 0
+                });
+
+                panel.webview.postMessage({
+                  command: 'reply',
+                  text: 'Changes reverted to original code.'
+                });
+              }
+              return;
+            }
+
+            // main send
             case 'send': {
               const userMsg = (message.text ?? '').trim();
+              const mode = message.mode ?? 'replace'; // 'replace' | 'insert'
 
-              // 1) "explain" mode – don't overwrite, just add a comment above + chat reply
+              // explain mode
               if (userMsg.toLowerCase().includes('explain')) {
                 if (!originalEditor.document.isClosed) {
                   const insertPos = selectionRange.start.with(undefined, 0);
+                  const explanationText = '# Explanation: this code prints "Ottawa"\n';
+                  
                   await originalEditor.edit(editBuilder => {
-                    editBuilder.insert(insertPos, '# Explanation: this code prints "Ottawa"\n');
+                    editBuilder.insert(insertPos, explanationText);
                   });
-
-                  // mark the inserted line as changed
+                  
                   const explainRange = new vscode.Range(
                     insertPos,
                     insertPos.translate(1, 0)
                   );
+                  
+                  // Track this change
+                  changeHistory.push({
+                    range: explainRange,
+                    oldText: '',
+                    newText: explanationText
+                  });
+                  
                   originalEditor.setDecorations(changedDecoration, [explainRange]);
+                  
+                  // Enable revert button
+                  panel.webview.postMessage({
+                    command: 'enableRevert',
+                    canRevert: true
+                  });
                 }
 
                 panel.webview.postMessage({
@@ -90,46 +206,145 @@ export function activate(context: vscode.ExtensionContext) {
                 return;
               }
 
-              // 2) normal mode – two-phase streaming
-              if (!originalEditor.document.isClosed) {
-                // phase 1: comment (we get back the range we wrote)
-                const phase1Range = await streamIntoEditor(
-                  originalEditor,
+              // ⇣ BACKEND CALL ⇣
+              try {
+                // Store original text before change
+                const originalText = mode === 'replace' 
+                  ? originalEditor.document.getText(selectionRange)
+                  : '';
+
+                const writtenRange = await callBackendAndStreamIntoEditor({
+                  editor: originalEditor,
                   selectionRange,
-                  '# generated by Ottagen\n'
-                );
+                  selectedText,
+                  userPrompt: userMsg,
+                  mode
+                });
 
-                // phase 2: code right after phase 1
-                const afterCommentPos = phase1Range.end;
-                const phase2Range = await streamAtPosition(
-                  originalEditor,
-                  afterCommentPos,
-                  'print("Ottawa")'
-                );
+                if (writtenRange) {
+                  // Track this change
+                  const newText = originalEditor.document.getText(writtenRange);
+                  changeHistory.push({
+                    range: writtenRange,
+                    oldText: originalText,
+                    newText: newText
+                  });
+                  
+                  originalEditor.setDecorations(changedDecoration, [writtenRange]);
+                  
+                  // Enable revert button
+                  panel.webview.postMessage({
+                    command: 'enableRevert',
+                    canRevert: true
+                  });
+                }
 
-                // mark the whole changed region green
-                const fullChangedRange = new vscode.Range(
-                  phase1Range.start,
-                  phase2Range.end
-                );
-                originalEditor.setDecorations(changedDecoration, [fullChangedRange]);
+                // clear pre-highlights
+                originalEditor.setDecorations(selectionCursorDecoration, []);
+                originalEditor.setDecorations(selectionDecoration, []);
+
+                panel.webview.postMessage({
+                  command: 'reply',
+                  text: 'Code generated from backend and streamed into editor.'
+                });
+              } catch (err: any) {
+                // Fallback auf altes Verhalten
+                if (!originalEditor.document.isClosed) {
+                  const originalText = mode === 'replace' 
+                    ? originalEditor.document.getText(selectionRange)
+                    : '';
+                  
+                  let writtenRange: vscode.Range;
+                  
+                  if (mode === 'insert') {
+                    writtenRange = await streamAtPosition(
+                      originalEditor,
+                      selectionRange.start,
+                      'print("Ottawa")'
+                    );
+                  } else {
+                    const phase1Range = await streamIntoEditor(
+                      originalEditor,
+                      selectionRange,
+                      '# generated by Ottagen\n'
+                    );
+                    const phase2Range = await streamAtPosition(
+                      originalEditor,
+                      phase1Range.end,
+                      'print("Ottawa")'
+                    );
+                    writtenRange = new vscode.Range(phase1Range.start, phase2Range.end);
+                  }
+                  
+                  // Track this change
+                  const newText = originalEditor.document.getText(writtenRange);
+                  changeHistory.push({
+                    range: writtenRange,
+                    oldText: originalText,
+                    newText: newText
+                  });
+                  
+                  originalEditor.setDecorations(changedDecoration, [writtenRange]);
+                  originalEditor.setDecorations(selectionCursorDecoration, []);
+                  originalEditor.setDecorations(selectionDecoration, []);
+                  
+                  // Enable revert button
+                  panel.webview.postMessage({
+                    command: 'enableRevert',
+                    canRevert: true
+                  });
+                }
+
+                panel.webview.postMessage({
+                  command: 'reply',
+                  text: `Backend unavailable, used fallback. (${err?.message ?? 'error'})`
+                });
               }
-
-              panel.webview.postMessage({
-                command: 'reply',
-                text: 'Streamed generated snippet into your selection.'
-              });
 
               return;
             }
 
-            // quick action buttons
+            // quick actions
             case 'insertSnippet': {
               const snippet = message.text ?? '';
+              const mode = message.mode ?? 'replace';
+              
               if (!originalEditor.document.isClosed) {
-                const changedRange = await streamIntoEditor(originalEditor, selectionRange, snippet);
-                originalEditor.setDecorations(changedDecoration, [changedRange]);
+                const originalText = mode === 'replace' 
+                  ? originalEditor.document.getText(selectionRange)
+                  : '';
+                
+                let writtenRange: vscode.Range;
+                
+                if (mode === 'insert') {
+                  writtenRange = await streamAtPosition(
+                    originalEditor,
+                    selectionRange.start,
+                    snippet
+                  );
+                } else {
+                  writtenRange = await streamIntoEditor(originalEditor, selectionRange, snippet);
+                }
+                
+                // Track this change
+                const newText = originalEditor.document.getText(writtenRange);
+                changeHistory.push({
+                  range: writtenRange,
+                  oldText: originalText,
+                  newText: newText
+                });
+                
+                originalEditor.setDecorations(changedDecoration, [writtenRange]);
+                originalEditor.setDecorations(selectionCursorDecoration, []);
+                originalEditor.setDecorations(selectionDecoration, []);
+                
+                // Enable revert button
+                panel.webview.postMessage({
+                  command: 'enableRevert',
+                  canRevert: true
+                });
               }
+              
               panel.webview.postMessage({
                 command: 'reply',
                 text: 'Inserted quick action snippet.'
@@ -137,21 +352,90 @@ export function activate(context: vscode.ExtensionContext) {
               return;
             }
 
-            // user clicked "apply" on a proposed change
-            case 'applyProposal': {
-              const proposal = message.text ?? 'print("Ottawa")';
-              if (!originalEditor.document.isClosed) {
-                const changedRange = await streamIntoEditor(originalEditor, selectionRange, proposal);
-                originalEditor.setDecorations(changedDecoration, [changedRange]);
-              }
+            // preview
+            case 'previewChange': {
               panel.webview.postMessage({
-                command: 'reply',
-                text: 'Applied proposal to editor.'
+                command: 'showProposal',
+                text: '# generated by Ottagen\\nprint("Ottawa")'
               });
               return;
             }
 
-            // user clicked "discard" on a proposed change
+            case 'applyProposal': {
+                const proposal = message.text ?? '';
+                const mode = message.mode ?? 'replace';
+                
+                if (!originalEditor.document.isClosed) {
+                  const originalText = mode === 'replace' 
+                    ? originalEditor.document.getText(selectionRange)
+                    : '';
+                  
+                  let writtenRange: vscode.Range;
+                  let startPos = selectionRange.start;
+                  let endPos: vscode.Position;
+                  
+                  if (mode === 'insert') {
+                    // Insert instantly
+                    await originalEditor.edit(editBuilder => {
+                      editBuilder.insert(selectionRange.start, proposal);
+                    });
+                    
+                    // Calculate end position
+                    const lines = proposal.split('\n');
+                    if (lines.length === 1) {
+                      endPos = new vscode.Position(startPos.line, startPos.character + proposal.length);
+                    } else {
+                      endPos = new vscode.Position(
+                        startPos.line + lines.length - 1,
+                        lines[lines.length - 1].length
+                      );
+                    }
+                  } else {
+                    // Replace instantly
+                    await originalEditor.edit(editBuilder => {
+                      editBuilder.replace(selectionRange, proposal);
+                    });
+                    
+                    // Calculate end position
+                    const lines = proposal.split('\n');
+                    if (lines.length === 1) {
+                      endPos = new vscode.Position(startPos.line, startPos.character + proposal.length);
+                    } else {
+                      endPos = new vscode.Position(
+                        startPos.line + lines.length - 1,
+                        lines[lines.length - 1].length
+                      );
+                    }
+                  }
+                  
+                  writtenRange = new vscode.Range(startPos, endPos);
+                  
+                  // Track this change
+                  const newText = originalEditor.document.getText(writtenRange);
+                  changeHistory.push({
+                    range: writtenRange,
+                    oldText: originalText,
+                    newText: newText
+                  });
+                  
+                  originalEditor.setDecorations(changedDecoration, [writtenRange]);
+                  originalEditor.setDecorations(selectionCursorDecoration, []);
+                  originalEditor.setDecorations(selectionDecoration, []);
+                  
+                  // Enable revert button
+                  panel.webview.postMessage({
+                    command: 'enableRevert',
+                    canRevert: true
+                  });
+                }
+                
+                panel.webview.postMessage({
+                  command: 'reply',
+                  text: 'Applied proposal to editor.'
+                });
+                return;
+              }
+
             case 'discardProposal': {
               panel.webview.postMessage({
                 command: 'reply',
@@ -176,15 +460,117 @@ export function activate(context: vscode.ExtensionContext) {
 export function deactivate() {}
 
 /**
- * Deletes the selected range and types the given text character-by-character.
- * Returns the range of the text it wrote so we can decorate it.
+ * ruft Flask an und streamt das Ergebnis in den Editor
+ */
+async function callBackendAndStreamIntoEditor(opts: {
+  editor: vscode.TextEditor;
+  selectionRange: vscode.Range;
+  selectedText: string;
+  userPrompt: string;
+  mode: 'replace' | 'insert';
+}): Promise<vscode.Range | null> {
+  const { editor, selectionRange, selectedText, userPrompt, mode } = opts;
+
+  const url = new URL(BACKEND_STREAM_URL);
+  const isHttps = url.protocol === 'https:';
+  const httpModule = isHttps ? https : http;
+
+  const postData = new URLSearchParams({
+    original_code: selectedText,
+    user_prompt: userPrompt
+  }).toString();
+
+  const options: http.RequestOptions = {
+    method: 'POST',
+    hostname: url.hostname,
+    port: url.port ? Number(url.port) : (isHttps ? 443 : 80),
+    path: url.pathname,
+    headers: {
+      'Content-Type': 'application/x-www-form-urlencoded',
+      'Content-Length': Buffer.byteLength(postData)
+    }
+  };
+
+  // Collect all chunks first
+  const backendText: string = await new Promise((resolve, reject) => {
+    const chunks: Buffer[] = [];
+    
+    const req = httpModule.request(options, res => {
+      if (res.statusCode && res.statusCode >= 400) {
+        reject(new Error(`Backend responded with ${res.statusCode}`));
+        return;
+      }
+
+      res.on('data', (chunk: Buffer) => {
+        chunks.push(chunk);
+      });
+
+      res.on('end', () => {
+        const fullText = Buffer.concat(chunks).toString('utf-8');
+        resolve(fullText);
+      });
+
+      res.on('error', (err) => {
+        reject(err);
+      });
+    });
+
+    req.on('error', err => {
+      reject(err);
+    });
+
+    req.write(postData);
+    req.end();
+  });
+
+  // Apply instantly without streaming
+  let startPos = selectionRange.start;
+  let endPos: vscode.Position;
+
+  if (mode === 'replace') {
+    await editor.edit(editBuilder => {
+      editBuilder.replace(selectionRange, backendText);
+    });
+    
+    // Calculate end position
+    const lines = backendText.split('\n');
+    if (lines.length === 1) {
+      endPos = new vscode.Position(startPos.line, startPos.character + backendText.length);
+    } else {
+      endPos = new vscode.Position(
+        startPos.line + lines.length - 1,
+        lines[lines.length - 1].length
+      );
+    }
+  } else {
+    // Insert mode
+    await editor.edit(editBuilder => {
+      editBuilder.insert(selectionRange.start, backendText);
+    });
+    
+    // Calculate end position
+    const lines = backendText.split('\n');
+    if (lines.length === 1) {
+      endPos = new vscode.Position(startPos.line, startPos.character + backendText.length);
+    } else {
+      endPos = new vscode.Position(
+        startPos.line + lines.length - 1,
+        lines[lines.length - 1].length
+      );
+    }
+  }
+
+  return new vscode.Range(startPos, endPos);
+}
+
+/**
+ * replace selection and stream text
  */
 async function streamIntoEditor(
   editor: vscode.TextEditor,
   range: vscode.Range,
   text: string
 ): Promise<vscode.Range> {
-  // delete the original selection first
   await editor.edit(editBuilder => {
     editBuilder.delete(range);
   });
@@ -198,15 +584,14 @@ async function streamIntoEditor(
     });
 
     pos = advancePosition(pos, ch);
-    await delay(50);
+    await delay(45);
   }
 
   return new vscode.Range(start, pos);
 }
 
 /**
- * Streams text starting at a given position (used for phase 2).
- * Returns the range written.
+ * stream text at a position
  */
 async function streamAtPosition(
   editor: vscode.TextEditor,
@@ -222,7 +607,7 @@ async function streamAtPosition(
     });
 
     pos = advancePosition(pos, ch);
-    await delay(50);
+    await delay(45);
   }
 
   return new vscode.Range(start, pos);
@@ -240,10 +625,72 @@ function delay(ms: number) {
   return new Promise(resolve => setTimeout(resolve, ms));
 }
 
+async function getBackendPreview(
+  originalCode: string,
+  userPrompt: string
+): Promise<string> {
+  const url = new URL(BACKEND_STREAM_URL);
+  const isHttps = url.protocol === 'https:';
+  const httpModule = isHttps ? https : http;
+
+  const postData = new URLSearchParams({
+    original_code: originalCode,
+    user_prompt: userPrompt
+  }).toString();
+
+  const options: http.RequestOptions = {
+    method: 'POST',
+    hostname: url.hostname,
+    port: url.port ? Number(url.port) : (isHttps ? 443 : 80),
+    path: url.pathname,
+    headers: {
+      'Content-Type': 'application/x-www-form-urlencoded',
+      'Content-Length': Buffer.byteLength(postData)
+    }
+  };
+
+  return new Promise((resolve, reject) => {
+    const chunks: Buffer[] = [];
+    
+    const req = httpModule.request(options, res => {
+      if (res.statusCode && res.statusCode >= 400) {
+        reject(new Error(`Backend responded with ${res.statusCode}`));
+        return;
+      }
+
+      res.on('data', (chunk: Buffer) => {
+        chunks.push(chunk);
+      });
+
+      res.on('end', () => {
+        const fullText = Buffer.concat(chunks).toString('utf-8');
+        resolve(fullText);
+      });
+
+      res.on('error', (err) => {
+        reject(err);
+      });
+    });
+
+    req.on('error', err => {
+      reject(err);
+    });
+
+    req.write(postData);
+    req.end();
+  });
+}
+/**
+ * dein HTML – das war lang, deshalb lassen wir deine Version genau so
+ * wie du sie im letzten Schritt hattest. Einfach hier einsetzen.
+ */
 function getWebviewContent(selectedText: string): string {
+  // Escape the selected text HERE in TypeScript before inserting into HTML
+  const escapedSelectedText = escapeHtml(selectedText).slice(0, 300) || '— no selection —';
+  
   return /* html */ `
   <!DOCTYPE html>
-  <html lang="en">
+  <html lang="en" data-theme="dark">
   <head>
     <meta charset="UTF-8" />
     <meta
@@ -254,275 +701,613 @@ function getWebviewContent(selectedText: string): string {
     <title>Ottagen Chat</title>
     <style>
       :root {
-        --bg: #0f172a;
-        --surface: #111827;
-        --border: rgba(148,163,184,0.15);
+        --bg: #0a0e1a;
+        --surface: #151921;
+        --surface2: #1e232e;
+        --border: rgba(148,163,184,0.12);
         --text: #e2e8f0;
-        --muted: #94a3b8;
+        --text-muted: #94a3b8;
         --accent: #38bdf8;
+        --accent-hover: #0ea5e9;
+        --success: #22c55e;
+        --warning: #fbbf24;
       }
-      * { box-sizing: border-box; }
-      html, body { height: 100%; }
-      body {
+      [data-theme="light"] {
+        --bg: #f8fafc;
+        --surface: #ffffff;
+        --surface2: #f1f5f9;
+        --border: rgba(148,163,184,0.25);
+        --text: #0f172a;
+        --text-muted: #64748b;
+        --accent: #0ea5e9;
+        --accent-hover: #0284c7;
+        --success: #16a34a;
+        --warning: #f59e0b;
+      }
+      
+      * { 
+        box-sizing: border-box;
         margin: 0;
-        background: radial-gradient(circle at top, rgba(56,189,248,0.05), #0f172a 40%);
-        font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-        color: var(--text);
+        padding: 0;
       }
+      
+      html, body { 
+        height: 100%;
+        overflow: hidden;
+      }
+      
+      body {
+        background: var(--bg);
+        font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Inter', sans-serif;
+        color: var(--text);
+        font-size: 15px;
+        line-height: 1.6;
+      }
+      
       .container {
         height: 100%;
         display: flex;
         flex-direction: column;
+        max-width: 100%;
       }
+      
+      /* ========== TITLEBAR ========== */
       .titlebar {
-        height: 44px;
+        height: 56px;
         display: flex;
         align-items: center;
         justify-content: space-between;
-        gap: 10px;
-        padding: 0 16px;
-        border-bottom: 1px solid rgba(148,163,184,0.05);
-        background: linear-gradient(90deg, rgba(15,23,42,0.4), rgba(15,23,42,0));
+        padding: 0 24px;
+        background: var(--surface);
+        border-bottom: 1px solid var(--border);
+        flex-shrink: 0;
       }
+      
       .title-left {
         display: flex;
         align-items: center;
-        gap: 10px;
+        gap: 12px;
       }
+      
+      .title-left strong {
+        font-size: 17px;
+        font-weight: 600;
+        letter-spacing: -0.02em;
+      }
+      
       .badge {
-        background: rgba(148,163,184,0.1);
-        border: 1px solid rgba(148,163,184,0.08);
-        border-radius: 9999px;
-        padding: 4px 10px;
-        font-size: 0.65rem;
-        color: var(--muted);
-        white-space: nowrap;
+        background: var(--surface2);
+        border: 1px solid var(--border);
+        border-radius: 12px;
+        padding: 6px 12px;
+        font-size: 12px;
+        font-weight: 500;
+        color: var(--text-muted);
       }
+      
+      .title-right {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+      }
+      
       .lang-label {
-        font-size: 0.65rem;
-        color: var(--muted);
+        font-size: 13px;
+        color: var(--text-muted);
+        font-weight: 500;
       }
-      .chat {
-        flex: 1;
-        padding: 14px 16px 8px;
-        display: flex;
-        flex-direction: column;
-        gap: 10px;
-        overflow-y: auto;
-      }
-      .bubble {
-        max-width: 70%;
-        padding: 8px 12px 9px;
-        border-radius: 14px;
-        font-size: 0.78rem;
-        line-height: 1.25rem;
-      }
-      .bubble.system {
-        background: rgba(15,23,42,0.22);
-        border: 1px solid rgba(148,163,184,0.06);
-      }
-      .bubble.user {
-        background: rgba(56,189,248,0.16);
-        border: 1px solid rgba(56,189,248,0.35);
-        margin-left: auto;
-      }
-      .proposal {
-        background: rgba(252, 211, 77, 0.12);
-        border: 1px solid rgba(252, 211, 77, 0.4);
-      }
-      .inputs {
-        padding: 10px 14px 12px;
-        border-top: 1px solid rgba(148,163,184,0.05);
-        background: rgba(15,23,42,0.35);
-      }
-      .qa-row {
-        display: flex;
-        gap: 6px;
-        flex-wrap: wrap;
-        margin-bottom: 8px;
-      }
-      .qa {
-        background: rgba(15,23,42,0.6);
-        border: 1px solid rgba(148,163,184,0.25);
-        border-radius: 9999px;
-        padding: 3px 10px 4px;
-        font-size: 0.65rem;
+      
+      .theme-btn {
+        background: var(--surface2);
+        border: 1px solid var(--border);
+        border-radius: 8px;
+        padding: 6px 14px;
+        font-size: 13px;
+        font-weight: 500;
         color: var(--text);
         cursor: pointer;
+        transition: all 0.15s ease;
       }
-      .qa:hover {
-        border-color: rgba(56,189,248,0.7);
+      
+      .theme-btn:hover {
+        background: var(--accent);
+        color: var(--bg);
+        border-color: var(--accent);
       }
-      .input-row {
+      
+      /* ========== CHAT AREA ========== */
+      .chat {
+        flex: 1;
+        padding: 24px;
+        display: flex;
+        flex-direction: column;
+        gap: 16px;
+        overflow-y: auto;
+        background: var(--bg);
+      }
+      
+      .bubble {
+        max-width: 85%;
+        padding: 14px 18px;
+        border-radius: 16px;
+        font-size: 14px;
+        line-height: 1.6;
+        word-wrap: break-word;
+        animation: slideIn 0.2s ease;
+      }
+      
+      @keyframes slideIn {
+        from {
+          opacity: 0;
+          transform: translateY(8px);
+        }
+        to {
+          opacity: 1;
+          transform: translateY(0);
+        }
+      }
+      
+      .bubble.system {
+        background: var(--surface);
+        border: 1px solid var(--border);
+        align-self: flex-start;
+      }
+      
+      .bubble.user {
+        background: var(--accent);
+        color: var(--bg);
+        align-self: flex-end;
+        font-weight: 500;
+      }
+      
+      .bubble code {
+        background: var(--surface2);
+        padding: 2px 6px;
+        border-radius: 4px;
+        font-size: 13px;
+        font-family: 'Monaco', 'Menlo', 'Consolas', monospace;
+      }
+      
+      .bubble.user code {
+        background: rgba(0, 0, 0, 0.15);
+        color: var(--bg);
+      }
+      
+      .proposal {
+        background: rgba(251, 191, 36, 0.1) !important;
+        border: 1px solid var(--warning) !important;
+        max-width: 95% !important;
+      }
+      
+      .proposal-actions {
         display: flex;
         gap: 8px;
+        margin-top: 12px;
       }
+      
+      /* ========== INPUTS SECTION ========== */
+      .inputs {
+        padding: 20px 24px 24px;
+        border-top: 1px solid var(--border);
+        background: var(--surface);
+        flex-shrink: 0;
+      }
+      
+      .section-label {
+        font-size: 12px;
+        font-weight: 600;
+        color: var(--text-muted);
+        text-transform: uppercase;
+        letter-spacing: 0.05em;
+        margin-bottom: 10px;
+      }
+      
+      .mode-row {
+        display: flex;
+        gap: 8px;
+        margin-bottom: 16px;
+        flex-wrap: wrap;
+      }
+      
+      .mode-btn {
+        background: transparent;
+        border: 1px solid var(--border);
+        border-radius: 10px;
+        padding: 8px 16px;
+        font-size: 13px;
+        font-weight: 500;
+        color: var(--text-muted);
+        cursor: pointer;
+        transition: all 0.15s ease;
+      }
+      
+      .mode-btn:hover {
+        border-color: var(--accent);
+        color: var(--text);
+      }
+      
+      .mode-btn.active {
+        background: var(--accent);
+        border-color: var(--accent);
+        color: var(--bg);
+      }
+      
+      .preview-btn {
+        background: var(--surface2);
+        border: 1px solid var(--border);
+        border-radius: 10px;
+        padding: 8px 16px;
+        font-size: 13px;
+        font-weight: 500;
+        color: var(--text);
+        cursor: pointer;
+        transition: all 0.15s ease;
+      }
+      
+      .preview-btn:hover:not(:disabled) {
+        background: var(--accent);
+        border-color: var(--accent);
+        color: var(--bg);
+      }
+      
+      .preview-btn.active {
+        background: var(--warning);
+        border-color: var(--warning);
+        color: var(--bg);
+      }
+      
+      .preview-btn:disabled {
+        opacity: 0.4;
+        cursor: not-allowed;
+      }
+      
+      .input-row {
+        display: flex;
+        gap: 10px;
+        margin-bottom: 12px;
+      }
+      
       .input-row input {
         flex: 1;
-        background: rgba(15,23,42,0.5);
-        border: 1px solid rgba(148,163,184,0.22);
-        border-radius: 10px;
-        padding: 7px 10px;
+        background: var(--bg);
+        border: 1px solid var(--border);
+        border-radius: 12px;
+        padding: 12px 16px;
         color: var(--text);
-        font-size: 0.78rem;
+        font-size: 14px;
         outline: none;
+        transition: all 0.15s ease;
       }
+      
       .input-row input:focus {
-        border-color: rgba(56,189,248,0.8);
+        border-color: var(--accent);
+        box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.1);
       }
+      
+      .input-row input::placeholder {
+        color: var(--text-muted);
+      }
+      
       .input-row button {
         background: var(--accent);
         border: none;
-        border-radius: 10px;
-        padding: 0 14px;
-        color: #0f172a;
+        border-radius: 12px;
+        padding: 12px 28px;
+        color: var(--bg);
         font-weight: 600;
-        font-size: 0.72rem;
+        font-size: 14px;
         cursor: pointer;
-        transition: transform 0.05s ease-out;
+        transition: all 0.15s ease;
       }
+      
+      .input-row button:hover {
+        background: var(--accent-hover);
+        transform: translateY(-1px);
+        box-shadow: 0 4px 12px rgba(56, 189, 248, 0.3);
+      }
+      
       .input-row button:active {
-        transform: scale(0.97);
+        transform: translateY(0);
       }
-      .small {
-        font-size: 0.65rem;
-        color: var(--muted);
-        margin-top: 4px;
-      }
-      .proposal-actions {
+      
+      .footer-hint {
         display: flex;
-        gap: 6px;
-        margin-top: 6px;
+        justify-content: space-between;
+        align-items: center;
+        font-size: 12px;
+        color: var(--text-muted);
       }
+      
       .btn-outline {
         background: transparent;
-        border: 1px solid rgba(148,163,184,0.4);
-        border-radius: 6px;
-        padding: 2px 8px 3px;
-        font-size: 0.65rem;
+        border: 1px solid var(--border);
+        border-radius: 8px;
+        padding: 6px 14px;
+        font-size: 13px;
+        font-weight: 500;
         color: var(--text);
         cursor: pointer;
+        transition: all 0.15s ease;
       }
-      ::-webkit-scrollbar { width: 4px; }
+      
+      .btn-outline:hover {
+        background: var(--accent);
+        border-color: var(--accent);
+        color: var(--bg);
+      }
+      
+      /* ========== SCROLLBAR ========== */
+      ::-webkit-scrollbar {
+        width: 8px;
+      }
+      
+      ::-webkit-scrollbar-track {
+        background: var(--bg);
+      }
+      
       ::-webkit-scrollbar-thumb {
-        background: rgba(148,163,184,0.18);
-        border-radius: 99px;
+        background: var(--border);
+        border-radius: 10px;
+      }
+      
+      ::-webkit-scrollbar-thumb:hover {
+        background: var(--text-muted);
       }
     </style>
   </head>
   <body>
     <div class="container">
+      <!-- TITLEBAR -->
       <div class="titlebar">
         <div class="title-left">
           <strong>Ottagen Chat</strong>
-          <span class="badge">Selected code attached</span>
+          <span class="badge">Code Selected</span>
         </div>
-        <div class="lang-label" id="langLabel">Unknown file</div>
+        <div class="title-right">
+          <div class="lang-label" id="langLabel">Unknown file</div>
+          <button id="themeBtn" class="theme-btn">☀️ Light</button>
+        </div>
       </div>
+
+      <!-- CHAT AREA -->
       <div class="chat" id="chat">
         <div class="bubble system">
-          Selected code:<br/>
-          <code style="opacity:.7; font-size:0.7rem; display:inline-block; margin-top:4px;">${escapeHtml(selectedText).slice(0,280) || '— no selection —'}</code>
+          <strong>Selected code:</strong><br/>
+          <code style="display:block; margin-top:8px; opacity:0.8;">${escapedSelectedText}</code>
         </div>
         <div class="bubble system">
-          Tip: type <code>explain</code> and I will insert an explanation comment above your code. Otherwise I will stream a snippet into your editor.
+          💡 <strong>Tip:</strong> Type <code>explain</code> to add comments, or send your prompt to refactor the code.
         </div>
       </div>
+
+      <!-- INPUTS -->
       <div class="inputs">
-        <div class="small" style="margin-bottom:6px;">Quick actions:</div>
-        <div class="qa-row">
-          <button class="qa" data-snippet='print("Ottawa")'>Print</button>
-          <button class="qa" data-snippet='# TODO: implement'>TODO</button>
-          <button class="qa" data-snippet='def helper():\n    pass'>Helper (py)</button>
-          <button class="qa" data-snippet='// log\\nconsole.log("Ottawa");'>Log (js)</button>
+        <!-- Mode Selection -->
+        <div class="section-label">Action Mode</div>
+        <div class="mode-row">
+          <button class="mode-btn active" data-mode="replace" id="modeReplace">Replace Selection</button>
+          <button class="mode-btn" data-mode="insert" id="modeInsert">Insert at Selection</button>
+          <button class="preview-btn" id="previewBtn">👁️ Preview Mode: OFF</button>
+          <button class="preview-btn" id="revertBtn" disabled>↶ Revert</button>
         </div>
+
+        <!-- Message Input -->
         <div class="input-row">
-          <input id="msgInput" type="text" placeholder="Your message..." />
-          <button id="sendBtn">Send</button>
+          <input id="msgInput" type="text" placeholder="Describe what you want to do with this code..." autocomplete="off" />
+          <button id="sendBtn" type="button">Send</button>
         </div>
-        <div class="small">No VS Code popup, just editor changes.</div>
+
+        <div class="footer-hint">
+          <span>Press <strong>Enter</strong> to send • <span id="previewModeHint">Direct apply mode</span></span>
+          <span style="opacity:.7;">Powered by Ottagen</span>
+        </div>
       </div>
     </div>
 
     <script>
-      const vscode = acquireVsCodeApi();
-      const input = document.getElementById('msgInput');
-      const sendBtn = document.getElementById('sendBtn');
-      const chat = document.getElementById('chat');
-      const langLabel = document.getElementById('langLabel');
+      (function() {
+        const vscode = acquireVsCodeApi();
+        let currentMode = 'replace';
+        let previewMode = false;
+        let currentProposalText = '';
+        let currentProposalMode = 'replace';
 
-      function addBubble(text, from='user') {
-        const div = document.createElement('div');
-        div.className = 'bubble ' + from;
-        div.textContent = text;
-        chat.appendChild(div);
-        chat.scrollTop = chat.scrollHeight;
-      }
-
-      sendBtn.addEventListener('click', () => {
-        const val = input.value.trim();
-        if (!val) return;
-        addBubble(val, 'user');
-        vscode.postMessage({ command: 'send', text: val });
-        input.value = '';
-      });
-
-      input.addEventListener('keydown', (e) => {
-        if (e.key === 'Enter') {
-          sendBtn.click();
-        }
-      });
-
-      // quick actions
-      document.querySelectorAll('.qa').forEach(btn => {
-        btn.addEventListener('click', () => {
-          const snippet = btn.getAttribute('data-snippet') || '';
-          addBubble('Insert: ' + snippet, 'user');
-          vscode.postMessage({ command: 'insertSnippet', text: snippet });
-        });
-      });
-
-      // extension -> webview
-      window.addEventListener('message', event => {
-        const message = event.data;
-        if (message.command === 'reply') {
-          addBubble(message.text, 'system');
-        }
-        if (message.command === 'setLang') {
-          langLabel.textContent = 'Working on: ' + message.lang;
-        }
-        if (message.command === 'showProposal') {
+        // Helper to escape HTML
+        function escapeHtml(text) {
           const div = document.createElement('div');
-          div.className = 'bubble system proposal';
-          div.innerText = 'Proposed change:\\n' + message.text;
+          div.textContent = text;
+          return div.innerHTML;
+        }
 
-          const actions = document.createElement('div');
-          actions.className = 'proposal-actions';
-
-          const applyBtn = document.createElement('button');
-          applyBtn.className = 'btn-outline';
-          applyBtn.textContent = 'Apply';
-          applyBtn.addEventListener('click', () => {
-            vscode.postMessage({ command: 'applyProposal', text: message.text });
-            div.remove();
-          });
-
-          const discardBtn = document.createElement('button');
-          discardBtn.className = 'btn-outline';
-          discardBtn.textContent = 'Discard';
-          discardBtn.addEventListener('click', () => {
-            vscode.postMessage({ command: 'discardProposal' });
-            div.remove();
-          });
-
-          actions.appendChild(applyBtn);
-          actions.appendChild(discardBtn);
-          div.appendChild(actions);
-
+        // Add message bubble
+        function addBubble(text, from) {
+          const chat = document.getElementById('chat');
+          const div = document.createElement('div');
+          div.className = 'bubble ' + from;
+          div.innerHTML = text;
           chat.appendChild(div);
           chat.scrollTop = chat.scrollHeight;
         }
-      });
+
+        // Send message function
+        function sendMessage() {
+          const input = document.getElementById('msgInput');
+          const val = input.value.trim();
+          
+          if (!val) return;
+          
+          addBubble(escapeHtml(val), 'user');
+          
+          if (previewMode) {
+            // Preview mode: show preview first
+            addBubble('🔍 Generating preview...', 'system');
+            vscode.postMessage({ command: 'previewChange', text: val, mode: currentMode });
+          } else {
+            // Direct mode: apply immediately
+            vscode.postMessage({ command: 'send', text: val, mode: currentMode });
+            input.value = '';
+          }
+        }
+
+        // Toggle preview mode
+        function togglePreviewMode() {
+          previewMode = !previewMode;
+          const previewBtn = document.getElementById('previewBtn');
+          const previewModeHint = document.getElementById('previewModeHint');
+          const sendBtn = document.getElementById('sendBtn');
+          
+          if (previewMode) {
+            previewBtn.classList.add('active');
+            previewBtn.textContent = '👁️ Preview Mode: ON';
+            previewModeHint.textContent = 'Preview mode - review before applying';
+            sendBtn.textContent = 'Generate Preview';
+          } else {
+            previewBtn.classList.remove('active');
+            previewBtn.textContent = '👁️ Preview Mode: OFF';
+            previewModeHint.textContent = 'Direct apply mode';
+            sendBtn.textContent = 'Send';
+          }
+        }
+
+        // Initialize after DOM loads
+        window.addEventListener('DOMContentLoaded', function() {
+          const input = document.getElementById('msgInput');
+          const sendBtn = document.getElementById('sendBtn');
+          const modeReplace = document.getElementById('modeReplace');
+          const modeInsert = document.getElementById('modeInsert');
+          const previewBtn = document.getElementById('previewBtn');
+          const revertBtn = document.getElementById('revertBtn');
+          const themeBtn = document.getElementById('themeBtn');
+
+          // Send button click
+          sendBtn.addEventListener('click', function(e) {
+            e.preventDefault();
+            sendMessage();
+          });
+
+          // Enter key
+          input.addEventListener('keypress', function(e) {
+            if (e.key === 'Enter') {
+              e.preventDefault();
+              sendMessage();
+            }
+          });
+
+          // Mode buttons
+          modeReplace.addEventListener('click', function() {
+            currentMode = 'replace';
+            modeReplace.classList.add('active');
+            modeInsert.classList.remove('active');
+          });
+          
+          modeInsert.addEventListener('click', function() {
+            currentMode = 'insert';
+            modeInsert.classList.add('active');
+            modeReplace.classList.remove('active');
+          });
+
+          // Preview mode toggle
+          previewBtn.addEventListener('click', function() {
+            togglePreviewMode();
+          });
+
+          // Revert button
+          revertBtn.addEventListener('click', function() {
+            vscode.postMessage({ command: 'revert' });
+          });
+
+          // Theme toggle
+          themeBtn.addEventListener('click', function() {
+            const html = document.documentElement;
+            const current = html.getAttribute('data-theme') || 'dark';
+            const next = current === 'dark' ? 'light' : 'dark';
+            html.setAttribute('data-theme', next);
+            themeBtn.textContent = next === 'dark' ? '☀️ Light' : '🌙 Dark';
+          });
+
+          // Focus input
+          input.focus();
+        });
+
+        // Listen for messages from extension
+        window.addEventListener('message', function(event) {
+          const message = event.data;
+          
+          if (message.command === 'reply') {
+            addBubble(escapeHtml(message.text), 'system');
+          }
+          
+          if (message.command === 'setLang') {
+            document.getElementById('langLabel').textContent = message.lang;
+          }
+          
+          if (message.command === 'enableRevert') {
+            const revertBtn = document.getElementById('revertBtn');
+            revertBtn.disabled = !message.canRevert;
+            revertBtn.style.opacity = message.canRevert ? '1' : '0.4';
+            revertBtn.style.cursor = message.canRevert ? 'pointer' : 'not-allowed';
+          }
+          
+          if (message.command === 'showProposal') {
+            const chat = document.getElementById('chat');
+            const input = document.getElementById('msgInput');
+            
+            // Store proposal data
+            currentProposalText = message.text;
+            currentProposalMode = message.mode || 'replace';
+            
+            const div = document.createElement('div');
+            div.className = 'bubble system proposal';
+            
+            // Create preview content with scrollable code block
+            const codePreview = document.createElement('div');
+            codePreview.style.cssText = 'max-height: 300px; overflow-y: auto; background: var(--bg); padding: 12px; border-radius: 8px; margin-top: 8px;';
+            
+            const codeElement = document.createElement('pre');
+            codeElement.style.cssText = 'margin: 0; white-space: pre-wrap; word-wrap: break-word; font-family: Monaco, Menlo, Consolas, monospace; font-size: 13px; line-height: 1.5;';
+            codeElement.textContent = message.text;
+            
+            codePreview.appendChild(codeElement);
+            
+            div.innerHTML = '<strong>💡 Preview - ' + (currentProposalMode === 'replace' ? 'Replace' : 'Insert') + ' mode:</strong>';
+            div.appendChild(codePreview);
+            
+            const actions = document.createElement('div');
+            actions.className = 'proposal-actions';
+
+            const applyBtn = document.createElement('button');
+            applyBtn.className = 'btn-outline';
+            applyBtn.style.cssText = 'background: var(--success); color: white; border-color: var(--success);';
+            applyBtn.textContent = '✓ Apply to Editor';
+            applyBtn.addEventListener('click', function() {
+              vscode.postMessage({ 
+                command: 'applyProposal', 
+                text: currentProposalText,
+                mode: currentProposalMode
+              });
+              div.remove();
+              
+              // Clear input after applying
+              input.value = '';
+            });
+
+            const discardBtn = document.createElement('button');
+            discardBtn.className = 'btn-outline';
+            discardBtn.textContent = '✕ Discard';
+            discardBtn.addEventListener('click', function() {
+              vscode.postMessage({ command: 'discardProposal' });
+              div.remove();
+            });
+
+            actions.appendChild(applyBtn);
+            actions.appendChild(discardBtn);
+            div.appendChild(actions);
+
+            chat.appendChild(div);
+            chat.scrollTop = chat.scrollHeight;
+          }
+        });
+      })();
     </script>
   </body>
   </html>
