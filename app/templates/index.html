@@ -2,25 +2,137 @@
 <html lang="en">
 <head>
     <meta charset="UTF-8">
-    <title>AI Code Refactor</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI Code Refactor | Next-Gen Programming</title>
+    
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet" integrity="sha384-QWTKZyjpPEjISv5WaRU9OFeRpok6YctnYmDr5pNlyT2bRjXh0JMhjY6hW+ALEwIH" crossorigin="anonymous">
+    
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/ace/1.32.7/ace.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/ace/1.32.7/ext-modelist.js"></script>
+
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/5.15.4/js/all.min.js" crossorigin="anonymous"></script> 
+
     <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
 </head>
 <body>
-    <h1>🤖 AI-Assisted Code Refactor</h1>
-    
-    <form method="POST">
-        <label for="original_code">Original Code Snippet:</label><br>
-        <textarea id="original_code" name="original_code" rows="10" cols="60" required>{{ original_code if original_code else '' }}</textarea><br><br>
+
+    <div class="container-fluid p-4" id="main-content">
         
-        <label for="user_prompt">Refactoring Instructions:</label><br>
-        <textarea id="user_prompt" name="user_prompt" rows="4" cols="60" required>{{ user_prompt if user_prompt else '' }}</textarea><br><br>
-        
-        <input type="submit" value="Refactor Code">
-    </form>
+        <header class="mb-4 pb-3 border-bottom d-flex justify-content-between align-items-center">
+            <h1 class="text-primary mb-0"><i class="fas fa-robot me-2"></i> **AI Code Refactoring Engine**</h1>
+            <span class="text-muted">BPC - Next-Gen Programming</span>
+        </header>
+
+        <form method="POST" id="refactorForm">
+            <div class="row g-4">
+                
+                <div class="col-lg-6 d-flex flex-column">
+                    <div class="card shadow-lg flex-grow-1 d-flex flex-column">
+                        <div class="card-header bg-primary text-white">
+                            <h5 class="mb-0">Original Code</h5>
+                        </div>
+                        <div class="card-body flex-grow-1"> 
+                            <div id="editor_original" class="editor-full-height">{{ original_code if original_code else '' }}</div>
+                            <textarea name="original_code" id="original_code_textarea" style="display:none;"></textarea>
+                        </div>
+                    </div>
+
+                    <div class="card shadow-sm mt-auto">
+                        <div class="card-header bg-secondary text-white">
+                            <h5 class="mb-0">Refactoring Instructions</h5>
+                        </div>
+                        <div class="card-body d-flex flex-column"> 
+                            
+                            <div class="scroll-box flex-grow-1 mb-3"> 
+                                <textarea id="user_prompt" name="user_prompt" class="form-control" 
+                                        required placeholder="Describe what you want the AI to do (e.g., 'Change to OOP in Python', 'Optimize the for loop').">{{ user_prompt if user_prompt else '' }}</textarea>
+                            </div>
+                            
+                            <button type="submit" class="btn btn-success btn-lg w-100">
+                                <i class="fas fa-rocket me-2"></i> EXECUTE REFACTOR
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="col-lg-6 d-flex flex-column">
+                    <div class="card shadow-lg flex-grow-1 h-100 d-flex flex-column">
+                        <div class="card-header bg-dark text-white">
+                            <h5 class="mb-0">Refactored Code</h5>
+                        </div>
+                        <div class="card-body flex-grow-1">
+                            <div id="editor_refactored" class="editor-full-height">{{ refactored_code if refactored_code else '// Refactored code will appear here.' }}</div>
+                        </div>
+                    </div>
+                </div>
+                
+            </div>
+        </form>
+
+    </div> 
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js" integrity="sha384-YvpcrYf0tY3lHB60NNkmXc5s9fDVZLESaAA55NDzOxhy9GkcIdslK1eN7N6jIeHz" crossorigin="anonymous"></script>
     
-    {% if refactored_code %}
-        <h2>✨ Refactored Code:</h2>
-        <pre><code>{{ refactored_code }}</code></pre>
-    {% endif %}
+    <script>
+        // Inicializar Ace Editor
+        var originalEditor = ace.edit("editor_original");
+        originalEditor.setTheme("ace/theme/monokai"); 
+        originalEditor.session.setMode("ace/mode/javascript"); 
+        originalEditor.session.setUseSoftTabs(true);
+        originalEditor.session.setTabSize(4);
+
+        var refactoredEditor = ace.edit("editor_refactored");
+        refactoredEditor.setTheme("ace/theme/tomorrow_night_eighties"); 
+        refactoredEditor.session.setMode("ace/mode/javascript"); 
+        refactoredEditor.setReadOnly(true); 
+        refactoredEditor.session.setUseSoftTabs(true);
+        refactoredEditor.session.setTabSize(4);
+        
+        // Función para sugerir el modo de Ace Editor (para syntax highlighting)
+        function setEditorMode(editor, code) {
+            if (code.includes("def ") || (code.includes("import ") && !code.includes(";") && !code.includes("{"))) {
+                editor.session.setMode("ace/mode/python");
+            } else if (code.includes("function ") || code.includes("var ") || code.includes("let ") || code.includes("const ")) {
+                editor.session.setMode("ace/mode/javascript");
+            } else if (code.includes("<html") || code.includes("<body")) {
+                 editor.session.setMode("ace/mode/html");
+            } else {
+                editor.session.setMode("ace/mode/text");
+            }
+        }
+        
+        // Llama a la función al cargar la página
+        setEditorMode(originalEditor, originalEditor.getValue());
+        setEditorMode(refactoredEditor, refactoredEditor.getValue());
+
+        // Manejar el envío del formulario: Copiar contenido del editor oculto a la textarea
+        document.getElementById('refactorForm').addEventListener('submit', function() {
+            var content = originalEditor.getValue();
+            document.getElementById('original_code_textarea').value = content;
+            
+            // Mostrar spinner mientras la IA trabaja
+            const submitBtn = document.querySelector('button[type="submit"]');
+            submitBtn.disabled = true;
+            submitBtn.innerHTML = '<span class="spinner-border spinner-border-sm me-2" role="status" aria-hidden="true"></span>Refactoring...';
+        });
+
+        // Asegura que Ace Editor se redimensione correctamente con el layout Flexbox
+        originalEditor.resize();
+        refactoredEditor.resize(); 
+
+        window.addEventListener('resize', function() {
+            originalEditor.resize();
+            refactoredEditor.resize();
+        });
+        
+        // Solución de emergencia: Forzar un redimensionamiento 100ms después del load
+        setTimeout(function() {
+            originalEditor.resize();
+            refactoredEditor.resize();
+            setEditorMode(originalEditor, originalEditor.getValue());
+            setEditorMode(refactoredEditor, refactoredEditor.getValue());
+        }, 100); 
+
+    </script>
 </body>
 </html>

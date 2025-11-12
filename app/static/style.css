@@ -1,0 +1,117 @@
+/* app/static/style.css - Estilos para diseño Pro (Full-Page IDE Final) */
+
+/* 1. Ajustes Generales */
+body {
+    overflow-x: hidden;
+    font-family: 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+    background-color: #f0f2f5;
+    min-height: 100vh;
+}
+
+#main-content {
+    max-width: 95%; 
+    margin: auto;
+}
+
+header h1 {
+    font-weight: 700;
+}
+
+/* 2. Estilos para las Tarjetas */
+.card {
+    border-radius: 10px;
+    box-shadow: 0 4px 15px rgba(0,0,0,0.1);
+    border: none;
+    height: 100%; /* CLAVE */
+}
+
+.card-header {
+    font-weight: 600;
+    border-radius: 10px 10px 0 0 !important;
+    padding: 0.75rem 1.25rem;
+}
+
+/* 3. Ajuste de Alturas (Clave: hacer que todo el contenedor de código crezca) */
+
+/* La fila principal define la altura mínima de los paneles para que los editores sean grandes */
+.row {
+    min-height: 80vh; 
+}
+
+/* La clase que contiene el editor (Ace Editor) */
+.editor-full-height {
+    height: 100%;
+}
+
+/* Asegurar que el card-body, que es el padre directo del editor, también ocupe todo el espacio */
+.card-body.flex-grow-1 {
+    display: flex; /* Añadir display flex al body */
+    flex-direction: column;
+    height: 100%; /* CLAVE: Fuerza la altura para que Ace Editor pueda medirla */
+}
+
+/* AJUSTE CLAVE: Eliminar el espacio debajo del botón */
+.col-lg-6.d-flex.flex-column > .card.shadow-sm.mt-auto {
+    margin-bottom: 0 !important; 
+    border-radius: 10px !important;
+}
+
+
+/* 4. Estilos de Input y Botón (Instrucciones) */
+
+/* Estilo para el contenedor scrollable (Clave para altura fija y ancho 100%) */
+.scroll-box {
+    width: 100%; 
+    min-height: 120px; /* Se usa min-height ahora que Flexbox maneja la expansión */
+    overflow-y: auto; 
+    border: 1px solid #ced4da;
+    border-radius: 0.375rem;
+    padding: 0;
+    display: flex; /* Añadido para el control interno del textarea */
+}
+
+/* El textarea debe ocupar el 100% del espacio */
+#user_prompt {
+    min-height: 100%; 
+    height: 100%; 
+    width: 100%; 
+    font-size: 0.95rem;
+    resize: none; 
+    border: none; 
+    padding: 10px;
+    margin: 0;
+    font-family: 'Segoe UI', Roboto, sans-serif;
+}
+
+.btn-success {
+    background-color: #198754 !important;
+    border-color: #198754 !important;
+    transition: all 0.2s;
+    font-weight: 600;
+}
+
+.btn-success:hover {
+    transform: translateY(-1px);
+    box-shadow: 0 4px 8px rgba(25, 135, 84, 0.4);
+}
+
+/* 5. Ajustes de Ace Editor */
+.ace_editor {
+    font-family: 'Consolas', 'Monaco', 'Courier New', monospace;
+    font-size: 14px;
+    line-height: 1.5;
+    border-radius: 0 0 10px 10px; 
+    
+    padding: 0 !important; 
+    height: 100% !important; /* CLAVE: Fuerza la altura completa dentro del contenedor */
+}
+
+/* Media query para móviles (ajuste de alturas fijas) */
+@media (max-width: 991px) {
+    .row {
+        min-height: auto; 
+    }
+    .editor-full-height {
+        height: 350px !important; 
+    }
+}
