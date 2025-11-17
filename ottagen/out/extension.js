@@ -40,7 +40,9 @@ const http = __importStar(require("http"));
 const https = __importStar(require("https"));
 const url_1 = require("url");
 // Flask läuft hier:
-const BACKEND_STREAM_URL = 'http://127.0.0.1:5000/generate-stream';
+const BACKEND_BASE_URL = 'http://127.0.0.1:5000';
+const BACKEND_STREAM_URL = `${BACKEND_BASE_URL}/generate-stream`; // für Direct-Apply
+const BACKEND_GENERATE_URL = `${BACKEND_BASE_URL}/generate`; // für Preview
 function activate(context) {
     const disposable = vscode.commands.registerCommand('extension.handleSelection', async () => {
         const editor = vscode.window.activeTextEditor;
@@ -53,7 +55,7 @@ function activate(context) {
         const selectionRange = new vscode.Range(editor.selection.start, editor.selection.end);
         const originalEditor = editor; // keep reference
         const languageId = editor.document.languageId;
-        // NEW: Track history for revert functionality
+        // Track history for revert functionality
         let changeHistory = [];
         // 1) highlight selection
         const selectionDecoration = vscode.window.createTextEditorDecorationType({
@@ -75,7 +77,7 @@ function activate(context) {
             new vscode.Range(selectionRange.start, selectionRange.start)
         ]);
         context.subscriptions.push(selectionCursorDecoration);
-        // 3) changed code decoration
+        // 3) changed code decoration (grün)
         const changedDecoration = vscode.window.createTextEditorDecorationType({
             backgroundColor: 'rgba(34, 197, 94, 0.15)',
             border: '1px solid rgba(34, 197, 94, 0.5)',
@@ -103,6 +105,7 @@ function activate(context) {
         // listen to webview
         panel.webview.onDidReceiveMessage(async (message) => {
             switch (message.command) {
+                // Preview → /generate
                 case 'previewChange': {
                     const userMsg = (message.text ?? '').trim();
                     const mode = message.mode ?? 'replace';
@@ -122,6 +125,64 @@ function activate(context) {
                     }
                     return;
                 }
+                case 'acceptLastChange': {
+                    if (changeHistory.length === 0) {
+                        panel.webview.postMessage({
+                            command: 'reply',
+                            text: 'No change to accept.'
+                        });
+                        return;
+                    }
+                    // Letzte Änderung als “final” markieren: nur Highlight weg + History optional anpassen
+                    const lastChange = changeHistory[changeHistory.length - 1];
+                    // Grün-Highlight entfernen
+                    originalEditor.setDecorations(changedDecoration, []);
+                    // Optional: aus History entfernen, damit Revert sie nicht mehr zurücknimmt
+                    changeHistory.pop();
+                    panel.webview.postMessage({
+                        command: 'enableRevert',
+                        canRevert: changeHistory.length > 0
+                    });
+                    panel.webview.postMessage({
+                        command: 'reply',
+                        text: 'Change accepted.'
+                    });
+                    return;
+                }
+                case 'rejectLastChange': {
+                    if (changeHistory.length === 0) {
+                        panel.webview.postMessage({
+                            command: 'reply',
+                            text: 'No change to reject.'
+                        });
+                        return;
+                    }
+                    if (!originalEditor.document.isClosed) {
+                        const lastChange = changeHistory[changeHistory.length - 1];
+                        // Range anhand der neuen Textlänge berechnen
+                        const startOffset = originalEditor.document.offsetAt(lastChange.range.start);
+                        const endOffset = startOffset + lastChange.newText.length;
+                        const currentRange = new vscode.Range(originalEditor.document.positionAt(startOffset), originalEditor.document.positionAt(endOffset));
+                        // Code zurücksetzen
+                        await originalEditor.edit(editBuilder => {
+                            editBuilder.replace(currentRange, lastChange.oldText);
+                        });
+                        // Grün-Highlight weg
+                        originalEditor.setDecorations(changedDecoration, []);
+                        // Aus History entfernen
+                        changeHistory.pop();
+                        // Revert-Button anpassen
+                        panel.webview.postMessage({
+                            command: 'enableRevert',
+                            canRevert: changeHistory.length > 0
+                        });
+                        panel.webview.postMessage({
+                            command: 'reply',
+                            text: 'Change rejected and reverted.'
+                        });
+                    }
+                    return;
+                }
                 case 'revert': {
                     if (changeHistory.length === 0) {
                         panel.webview.postMessage({
@@ -133,8 +194,6 @@ function activate(context) {
                     if (!originalEditor.document.isClosed) {
                         // Get the last change
                         const lastChange = changeHistory[changeHistory.length - 1];
-                        // Calculate the current range (might have shifted due to edits)
-                        const currentText = originalEditor.document.getText();
                         const startOffset = originalEditor.document.offsetAt(lastChange.range.start);
                         const endOffset = startOffset + lastChange.newText.length;
                         const currentRange = new vscode.Range(originalEditor.document.positionAt(startOffset), originalEditor.document.positionAt(endOffset));
@@ -167,7 +226,7 @@ function activate(context) {
                 case 'send': {
                     const userMsg = (message.text ?? '').trim();
                     const mode = message.mode ?? 'replace'; // 'replace' | 'insert'
-                    // explain mode
+                    // explain mode (lokal)
                     if (userMsg.toLowerCase().includes('explain')) {
                         if (!originalEditor.document.isClosed) {
                             const insertPos = selectionRange.start.with(undefined, 0);
@@ -187,6 +246,10 @@ function activate(context) {
                             panel.webview.postMessage({
                                 command: 'enableRevert',
                                 canRevert: true
+                            });
+                            // Im Chat Accept/Reject anbieten
+                            panel.webview.postMessage({
+                                command: 'showChangeActions'
                             });
                         }
                         panel.webview.postMessage({
@@ -221,6 +284,10 @@ function activate(context) {
                             panel.webview.postMessage({
                                 command: 'enableRevert',
                                 canRevert: true
+                            });
+                            // Im Chat Accept/Reject anbieten
+                            panel.webview.postMessage({
+                                command: 'showChangeActions'
                             });
                         }
                         // clear pre-highlights
@@ -261,6 +328,10 @@ function activate(context) {
                                 command: 'enableRevert',
                                 canRevert: true
                             });
+                            // Im Chat Accept/Reject anbieten
+                            panel.webview.postMessage({
+                                command: 'showChangeActions'
+                            });
                         }
                         panel.webview.postMessage({
                             command: 'reply',
@@ -299,18 +370,14 @@ function activate(context) {
                             command: 'enableRevert',
                             canRevert: true
                         });
+                        // Im Chat Accept/Reject anbieten
+                        panel.webview.postMessage({
+                            command: 'showChangeActions'
+                        });
                     }
                     panel.webview.postMessage({
                         command: 'reply',
                         text: 'Inserted quick action snippet.'
-                    });
-                    return;
-                }
-                // preview
-                case 'previewChange': {
-                    panel.webview.postMessage({
-                        command: 'showProposal',
-                        text: '# generated by Ottagen\\nprint("Ottawa")'
                     });
                     return;
                 }
@@ -368,6 +435,10 @@ function activate(context) {
                             command: 'enableRevert',
                             canRevert: true
                         });
+                        // Im Chat Accept/Reject anbieten
+                        panel.webview.postMessage({
+                            command: 'showChangeActions'
+                        });
                     }
                     panel.webview.postMessage({
                         command: 'reply',
@@ -392,6 +463,7 @@ function activate(context) {
 function deactivate() { }
 /**
  * ruft Flask an und streamt das Ergebnis in den Editor
+ * (hier: wir sammeln alles und schreiben es in einem Rutsch)
  */
 async function callBackendAndStreamIntoEditor(opts) {
     const { editor, selectionRange, selectedText, userPrompt, mode } = opts;
@@ -413,7 +485,7 @@ async function callBackendAndStreamIntoEditor(opts) {
         }
     };
     // Collect all chunks first
-    const backendText = await new Promise((resolve, reject) => {
+    const backendTextRaw = await new Promise((resolve, reject) => {
         const chunks = [];
         const req = httpModule.request(options, res => {
             if (res.statusCode && res.statusCode >= 400) {
@@ -437,6 +509,7 @@ async function callBackendAndStreamIntoEditor(opts) {
         req.write(postData);
         req.end();
     });
+    const backendText = stripCodeFences(backendTextRaw);
     // Apply instantly without streaming
     let startPos = selectionRange.start;
     let endPos;
@@ -470,7 +543,7 @@ async function callBackendAndStreamIntoEditor(opts) {
     return new vscode.Range(startPos, endPos);
 }
 /**
- * replace selection and stream text
+ * replace selection and stream text (char-by-char)
  */
 async function streamIntoEditor(editor, range, text) {
     await editor.edit(editBuilder => {
@@ -510,11 +583,18 @@ function advancePosition(pos, ch) {
         return new vscode.Position(pos.line, pos.character + 1);
     }
 }
+function stripCodeFences(text) {
+    // Entfernt führendes ```python / ```lang
+    let cleaned = text.replace(/^```[a-zA-Z0-9_+\-]*\s*\n/, '');
+    // Entfernt abschließendes ``` + evtl. Leerzeichen/Quotes
+    cleaned = cleaned.replace(/```[\s"]*$/m, '');
+    return cleaned.trim();
+}
 function delay(ms) {
     return new Promise(resolve => setTimeout(resolve, ms));
 }
 async function getBackendPreview(originalCode, userPrompt) {
-    const url = new url_1.URL(BACKEND_STREAM_URL);
+    const url = new url_1.URL(BACKEND_GENERATE_URL);
     const isHttps = url.protocol === 'https:';
     const httpModule = isHttps ? https : http;
     const postData = new URLSearchParams({
@@ -543,7 +623,8 @@ async function getBackendPreview(originalCode, userPrompt) {
             });
             res.on('end', () => {
                 const fullText = Buffer.concat(chunks).toString('utf-8');
-                resolve(fullText);
+                const cleaned = stripCodeFences(fullText);
+                resolve(cleaned);
             });
             res.on('error', (err) => {
                 reject(err);
@@ -557,11 +638,9 @@ async function getBackendPreview(originalCode, userPrompt) {
     });
 }
 /**
- * dein HTML – das war lang, deshalb lassen wir deine Version genau so
- * wie du sie im letzten Schritt hattest. Einfach hier einsetzen.
+ * dein HTML – inkl. Accept/Reject im Chat
  */
 function getWebviewContent(selectedText) {
-    // Escape the selected text HERE in TypeScript before inserting into HTML
     const escapedSelectedText = escapeHtml(selectedText).slice(0, 300) || '— no selection —';
     return /* html */ `
   <!DOCTYPE html>
@@ -626,7 +705,6 @@ function getWebviewContent(selectedText) {
         max-width: 100%;
       }
       
-      /* ========== TITLEBAR ========== */
       .titlebar {
         height: 56px;
         display: flex;
@@ -690,7 +768,6 @@ function getWebviewContent(selectedText) {
         border-color: var(--accent);
       }
       
-      /* ========== CHAT AREA ========== */
       .chat {
         flex: 1;
         padding: 24px;
@@ -758,9 +835,9 @@ function getWebviewContent(selectedText) {
         display: flex;
         gap: 8px;
         margin-top: 12px;
+        flex-wrap: wrap;
       }
       
-      /* ========== INPUTS SECTION ========== */
       .inputs {
         padding: 20px 24px 24px;
         border-top: 1px solid var(--border);
@@ -911,7 +988,6 @@ function getWebviewContent(selectedText) {
         color: var(--bg);
       }
       
-      /* ========== SCROLLBAR ========== */
       ::-webkit-scrollbar {
         width: 8px;
       }
@@ -932,7 +1008,6 @@ function getWebviewContent(selectedText) {
   </head>
   <body>
     <div class="container">
-      <!-- TITLEBAR -->
       <div class="titlebar">
         <div class="title-left">
           <strong>Ottagen Chat</strong>
@@ -944,7 +1019,6 @@ function getWebviewContent(selectedText) {
         </div>
       </div>
 
-      <!-- CHAT AREA -->
       <div class="chat" id="chat">
         <div class="bubble system">
           <strong>Selected code:</strong><br/>
@@ -955,9 +1029,7 @@ function getWebviewContent(selectedText) {
         </div>
       </div>
 
-      <!-- INPUTS -->
       <div class="inputs">
-        <!-- Mode Selection -->
         <div class="section-label">Action Mode</div>
         <div class="mode-row">
           <button class="mode-btn active" data-mode="replace" id="modeReplace">Replace Selection</button>
@@ -966,7 +1038,6 @@ function getWebviewContent(selectedText) {
           <button class="preview-btn" id="revertBtn" disabled>↶ Revert</button>
         </div>
 
-        <!-- Message Input -->
         <div class="input-row">
           <input id="msgInput" type="text" placeholder="Describe what you want to do with this code..." autocomplete="off" />
           <button id="sendBtn" type="button">Send</button>
@@ -987,14 +1058,12 @@ function getWebviewContent(selectedText) {
         let currentProposalText = '';
         let currentProposalMode = 'replace';
 
-        // Helper to escape HTML
         function escapeHtml(text) {
           const div = document.createElement('div');
           div.textContent = text;
           return div.innerHTML;
         }
 
-        // Add message bubble
         function addBubble(text, from) {
           const chat = document.getElementById('chat');
           const div = document.createElement('div');
@@ -1004,7 +1073,6 @@ function getWebviewContent(selectedText) {
           chat.scrollTop = chat.scrollHeight;
         }
 
-        // Send message function
         function sendMessage() {
           const input = document.getElementById('msgInput');
           const val = input.value.trim();
@@ -1014,17 +1082,14 @@ function getWebviewContent(selectedText) {
           addBubble(escapeHtml(val), 'user');
           
           if (previewMode) {
-            // Preview mode: show preview first
             addBubble('🔍 Generating preview...', 'system');
             vscode.postMessage({ command: 'previewChange', text: val, mode: currentMode });
           } else {
-            // Direct mode: apply immediately
             vscode.postMessage({ command: 'send', text: val, mode: currentMode });
             input.value = '';
           }
         }
 
-        // Toggle preview mode
         function togglePreviewMode() {
           previewMode = !previewMode;
           const previewBtn = document.getElementById('previewBtn');
@@ -1044,7 +1109,6 @@ function getWebviewContent(selectedText) {
           }
         }
 
-        // Initialize after DOM loads
         window.addEventListener('DOMContentLoaded', function() {
           const input = document.getElementById('msgInput');
           const sendBtn = document.getElementById('sendBtn');
@@ -1054,13 +1118,11 @@ function getWebviewContent(selectedText) {
           const revertBtn = document.getElementById('revertBtn');
           const themeBtn = document.getElementById('themeBtn');
 
-          // Send button click
           sendBtn.addEventListener('click', function(e) {
             e.preventDefault();
             sendMessage();
           });
 
-          // Enter key
           input.addEventListener('keypress', function(e) {
             if (e.key === 'Enter') {
               e.preventDefault();
@@ -1068,7 +1130,6 @@ function getWebviewContent(selectedText) {
             }
           });
 
-          // Mode buttons
           modeReplace.addEventListener('click', function() {
             currentMode = 'replace';
             modeReplace.classList.add('active');
@@ -1081,17 +1142,14 @@ function getWebviewContent(selectedText) {
             modeReplace.classList.remove('active');
           });
 
-          // Preview mode toggle
           previewBtn.addEventListener('click', function() {
             togglePreviewMode();
           });
 
-          // Revert button
           revertBtn.addEventListener('click', function() {
             vscode.postMessage({ command: 'revert' });
           });
 
-          // Theme toggle
           themeBtn.addEventListener('click', function() {
             const html = document.documentElement;
             const current = html.getAttribute('data-theme') || 'dark';
@@ -1100,11 +1158,9 @@ function getWebviewContent(selectedText) {
             themeBtn.textContent = next === 'dark' ? '☀️ Light' : '🌙 Dark';
           });
 
-          // Focus input
           input.focus();
         });
 
-        // Listen for messages from extension
         window.addEventListener('message', function(event) {
           const message = event.data;
           
@@ -1127,14 +1183,12 @@ function getWebviewContent(selectedText) {
             const chat = document.getElementById('chat');
             const input = document.getElementById('msgInput');
             
-            // Store proposal data
             currentProposalText = message.text;
             currentProposalMode = message.mode || 'replace';
             
             const div = document.createElement('div');
             div.className = 'bubble system proposal';
             
-            // Create preview content with scrollable code block
             const codePreview = document.createElement('div');
             codePreview.style.cssText = 'max-height: 300px; overflow-y: auto; background: var(--bg); padding: 12px; border-radius: 8px; margin-top: 8px;';
             
@@ -1161,8 +1215,6 @@ function getWebviewContent(selectedText) {
                 mode: currentProposalMode
               });
               div.remove();
-              
-              // Clear input after applying
               input.value = '';
             });
 
@@ -1176,6 +1228,43 @@ function getWebviewContent(selectedText) {
 
             actions.appendChild(applyBtn);
             actions.appendChild(discardBtn);
+            div.appendChild(actions);
+
+            chat.appendChild(div);
+            chat.scrollTop = chat.scrollHeight;
+          }
+
+          if (message.command === 'showChangeActions') {
+            const chat = document.getElementById('chat');
+
+            const div = document.createElement('div');
+            div.className = 'bubble system proposal';
+
+            div.innerHTML = '<strong>✅ Code updated.</strong><div style="margin-top: 8px;">Do you want to keep this change?</div>';
+
+            const actions = document.createElement('div');
+            actions.className = 'proposal-actions';
+
+            const acceptBtn = document.createElement('button');
+            acceptBtn.className = 'btn-outline';
+            acceptBtn.style.cssText = 'background: var(--success); color: white; border-color: var(--success);';
+            acceptBtn.textContent = '✓ Accept change';
+            acceptBtn.addEventListener('click', function() {
+              vscode.postMessage({ command: 'acceptLastChange' });
+              div.remove();
+            });
+
+            const rejectBtn = document.createElement('button');
+            rejectBtn.className = 'btn-outline';
+            rejectBtn.style.cssText = 'background: var(--warning); color: white; border-color: var(--warning);';
+            rejectBtn.textContent = '✕ Reject change';
+            rejectBtn.addEventListener('click', function() {
+              vscode.postMessage({ command: 'rejectLastChange' });
+              div.remove();
+            });
+
+            actions.appendChild(acceptBtn);
+            actions.appendChild(rejectBtn);
             div.appendChild(actions);
 
             chat.appendChild(div);

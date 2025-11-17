@@ -1,5 +1,5 @@
-from flask import Blueprint, render_template, request, Response, stream_with_context
-from .ai.code_generator import CodeGenerator
+from flask import Blueprint, render_template, request, Response
+from ai.code_generator import CodeGenerator
 
 bp = Blueprint('main', __name__)
 
@@ -7,39 +7,42 @@ bp = Blueprint('main', __name__)
 def index():
     return render_template('index.html', refactored_code=None)
 
+
 @bp.route('/generate', methods=['POST'])
 def generate():
-    """
-    Non-streaming fallback (your original flow).
-    """
     original_code = request.form.get('original_code', '')
     user_prompt = request.form.get('user_prompt', '')
 
-    generator = CodeGenerator()
-    refactored_code = generator.refactor(original_code, user_prompt)
+    if not original_code or not user_prompt:
+        return Response("Missing parameters", status=400, mimetype='text/plain')
 
-    return render_template(
-        'index.html',
-        original_code=original_code,
-        user_prompt=user_prompt,
-        refactored_code=refactored_code
-    )
+    generator = CodeGenerator()
+
+    try:
+        refactored_code = generator.refactor(original_code, user_prompt)
+    except Exception as e:
+        # Optional: etwas logging hier
+        return Response(f"[ERROR] {str(e)}", status=500, mimetype='text/plain')
+
+    # 👉 Nur der AI-Output als Text (für VS Code Preview)
+    return Response(refactored_code, mimetype='text/plain')
+
 
 @bp.route('/generate-stream', methods=['POST'])
 def generate_stream():
     original_code = request.form.get('original_code', '')
     user_prompt = request.form.get('user_prompt', '')
-    
+
     if not original_code or not user_prompt:
         return {"error": "Missing parameters"}, 400
-    
+
     generator = CodeGenerator()
-    
-    def generate():
+
+    def generate_chunks():
         try:
             for chunk in generator.stream_refactor(original_code, user_prompt):
                 yield chunk
         except Exception as e:
             yield f"\n\n[ERROR: {str(e)}]"
-    
-    return Response(generate(), mimetype='text/plain')
+
+    return Response(generate_chunks(), mimetype='text/plain')
