@@ -44,6 +44,112 @@ const BACKEND_BASE_URL = 'http://127.0.0.1:5000';
 const BACKEND_STREAM_URL = `${BACKEND_BASE_URL}/generate-stream`; // für Direct-Apply
 const BACKEND_GENERATE_URL = `${BACKEND_BASE_URL}/generate`; // für Preview
 function activate(context) {
+    // Live mode state
+    let liveModeEnabled = false;
+    let liveStatusBarItem;
+    let inlineCompletionProvider;
+    let activeWebviewPanels = []; // Track all open panels
+    // Create status bar item for live mode
+    liveStatusBarItem = vscode.window.createStatusBarItem(vscode.StatusBarAlignment.Right, 100);
+    liveStatusBarItem.command = 'extension.toggleLiveMode';
+    updateLiveStatusBar();
+    liveStatusBarItem.show();
+    context.subscriptions.push(liveStatusBarItem);
+    function updateLiveStatusBar() {
+        if (liveStatusBarItem) {
+            liveStatusBarItem.text = liveModeEnabled
+                ? '$(sparkle) Ottagen Live: ON'
+                : '$(circle-slash) Ottagen Live: OFF';
+            liveStatusBarItem.tooltip = liveModeEnabled
+                ? 'Click to disable live AI suggestions'
+                : 'Click to enable live AI suggestions';
+            liveStatusBarItem.backgroundColor = liveModeEnabled
+                ? new vscode.ThemeColor('statusBarItem.warningBackground')
+                : undefined;
+        }
+    }
+    function broadcastLiveModeStatus() {
+        // Send status to all open webview panels
+        activeWebviewPanels.forEach(panel => {
+            if (panel && !panel.webview)
+                return;
+            try {
+                panel.webview.postMessage({
+                    command: 'liveModeStatus',
+                    enabled: liveModeEnabled
+                });
+            }
+            catch (err) {
+                // Panel might be disposed
+            }
+        });
+    }
+    // Toggle live mode command
+    const toggleLiveMode = vscode.commands.registerCommand('extension.toggleLiveMode', () => {
+        liveModeEnabled = !liveModeEnabled;
+        updateLiveStatusBar();
+        broadcastLiveModeStatus();
+        if (liveModeEnabled) {
+            // Enable inline completion provider
+            enableLiveMode();
+            vscode.window.showInformationMessage('✨ Ottagen Live mode enabled! Start typing to see AI suggestions.');
+        }
+        else {
+            // Disable inline completion provider
+            disableLiveMode();
+            vscode.window.showInformationMessage('Ottagen Live mode disabled.');
+        }
+    });
+    context.subscriptions.push(toggleLiveMode);
+    function enableLiveMode() {
+        if (inlineCompletionProvider) {
+            inlineCompletionProvider.dispose();
+        }
+        inlineCompletionProvider = vscode.languages.registerInlineCompletionItemProvider({ pattern: '**' }, // All files
+        {
+            provideInlineCompletionItems: async (document, position, context, token) => {
+                if (!liveModeEnabled) {
+                    return [];
+                }
+                // Don't suggest if user is actively selecting text or in specific contexts
+                if (context.selectedCompletionInfo || context.triggerKind === vscode.InlineCompletionTriggerKind.Automatic) {
+                    // Only respond to automatic triggers after a pause
+                }
+                try {
+                    // Get context around cursor
+                    const currentLine = document.lineAt(position.line).text;
+                    const textBeforeCursor = currentLine.substring(0, position.character);
+                    // Only trigger if there's something to work with and we're not at the start
+                    if (textBeforeCursor.trim().length < 2) {
+                        return [];
+                    }
+                    // Get more context (previous lines)
+                    const startLine = Math.max(0, position.line - 20);
+                    const contextRange = new vscode.Range(new vscode.Position(startLine, 0), position);
+                    const fullContext = document.getText(contextRange);
+                    // Call backend for suggestion
+                    const suggestion = await getInlineSuggestion(fullContext, document.languageId, token);
+                    if (!suggestion || token.isCancellationRequested) {
+                        return [];
+                    }
+                    return [
+                        new vscode.InlineCompletionItem(suggestion, new vscode.Range(position, position))
+                    ];
+                }
+                catch (err) {
+                    // Silently fail - don't interrupt user's flow
+                    console.error('Ottagen inline suggestion error:', err);
+                    return [];
+                }
+            }
+        });
+    }
+    function disableLiveMode() {
+        if (inlineCompletionProvider) {
+            inlineCompletionProvider.dispose();
+            inlineCompletionProvider = undefined;
+        }
+    }
     const disposable = vscode.commands.registerCommand('extension.handleSelection', async () => {
         const editor = vscode.window.activeTextEditor;
         if (!editor) {
@@ -89,13 +195,22 @@ function activate(context) {
             enableScripts: true
         });
         panel.webview.html = getWebviewContent(selectedText);
+        // Track this panel
+        activeWebviewPanels.push(panel);
         // send language
         panel.webview.postMessage({
             command: 'setLang',
             lang: languageId
         });
+        // Send initial live mode status
+        panel.webview.postMessage({
+            command: 'liveModeStatus',
+            enabled: liveModeEnabled
+        });
         // clear everything on close
         panel.onDidDispose(() => {
+            // Remove from tracking
+            activeWebviewPanels = activeWebviewPanels.filter(p => p !== panel);
             if (!originalEditor.document.isClosed) {
                 originalEditor.setDecorations(selectionDecoration, []);
                 originalEditor.setDecorations(selectionCursorDecoration, []);
@@ -105,24 +220,9 @@ function activate(context) {
         // listen to webview
         panel.webview.onDidReceiveMessage(async (message) => {
             switch (message.command) {
-                // Preview → /generate
-                case 'previewChange': {
-                    const userMsg = (message.text ?? '').trim();
-                    const mode = message.mode ?? 'replace';
-                    try {
-                        const previewText = await getBackendPreview(selectedText, userMsg);
-                        panel.webview.postMessage({
-                            command: 'showProposal',
-                            text: previewText,
-                            mode: mode
-                        });
-                    }
-                    catch (err) {
-                        panel.webview.postMessage({
-                            command: 'reply',
-                            text: `Preview failed: ${err?.message ?? 'error'}`
-                        });
-                    }
+                case 'toggleLiveMode': {
+                    // Trigger the global toggle command
+                    vscode.commands.executeCommand('extension.toggleLiveMode');
                     return;
                 }
                 case 'acceptLastChange': {
@@ -133,7 +233,7 @@ function activate(context) {
                         });
                         return;
                     }
-                    // Letzte Änderung als “final” markieren: nur Highlight weg + History optional anpassen
+                    // Letzte Änderung als "final" markieren: nur Highlight weg + History optional anpassen
                     const lastChange = changeHistory[changeHistory.length - 1];
                     // Grün-Highlight entfernen
                     originalEditor.setDecorations(changedDecoration, []);
@@ -225,7 +325,6 @@ function activate(context) {
                 // main send
                 case 'send': {
                     const userMsg = (message.text ?? '').trim();
-                    const mode = message.mode ?? 'replace'; // 'replace' | 'insert'
                     // explain mode (lokal)
                     if (userMsg.toLowerCase().includes('explain')) {
                         if (!originalEditor.document.isClosed) {
@@ -260,16 +359,13 @@ function activate(context) {
                     }
                     // ⇣ BACKEND CALL ⇣
                     try {
-                        // Store original text before change
-                        const originalText = mode === 'replace'
-                            ? originalEditor.document.getText(selectionRange)
-                            : '';
+                        // Store original text before change (replace mode)
+                        const originalText = originalEditor.document.getText(selectionRange);
                         const writtenRange = await callBackendAndStreamIntoEditor({
                             editor: originalEditor,
                             selectionRange,
                             selectedText,
-                            userPrompt: userMsg,
-                            mode
+                            userPrompt: userMsg
                         });
                         if (writtenRange) {
                             // Track this change
@@ -301,18 +397,10 @@ function activate(context) {
                     catch (err) {
                         // Fallback auf altes Verhalten
                         if (!originalEditor.document.isClosed) {
-                            const originalText = mode === 'replace'
-                                ? originalEditor.document.getText(selectionRange)
-                                : '';
-                            let writtenRange;
-                            if (mode === 'insert') {
-                                writtenRange = await streamAtPosition(originalEditor, selectionRange.start, 'print("Ottawa")');
-                            }
-                            else {
-                                const phase1Range = await streamIntoEditor(originalEditor, selectionRange, '# generated by Ottagen\n');
-                                const phase2Range = await streamAtPosition(originalEditor, phase1Range.end, 'print("Ottawa")');
-                                writtenRange = new vscode.Range(phase1Range.start, phase2Range.end);
-                            }
+                            const originalText = originalEditor.document.getText(selectionRange);
+                            const phase1Range = await streamIntoEditor(originalEditor, selectionRange, '# generated by Ottagen\n');
+                            const phase2Range = await streamAtPosition(originalEditor, phase1Range.end, 'print("Ottawa")');
+                            const writtenRange = new vscode.Range(phase1Range.start, phase2Range.end);
                             // Track this change
                             const newText = originalEditor.document.getText(writtenRange);
                             changeHistory.push({
@@ -343,18 +431,10 @@ function activate(context) {
                 // quick actions
                 case 'insertSnippet': {
                     const snippet = message.text ?? '';
-                    const mode = message.mode ?? 'replace';
                     if (!originalEditor.document.isClosed) {
-                        const originalText = mode === 'replace'
-                            ? originalEditor.document.getText(selectionRange)
-                            : '';
-                        let writtenRange;
-                        if (mode === 'insert') {
-                            writtenRange = await streamAtPosition(originalEditor, selectionRange.start, snippet);
-                        }
-                        else {
-                            writtenRange = await streamIntoEditor(originalEditor, selectionRange, snippet);
-                        }
+                        // Always replace mode
+                        const originalText = originalEditor.document.getText(selectionRange);
+                        const writtenRange = await streamIntoEditor(originalEditor, selectionRange, snippet);
                         // Track this change
                         const newText = originalEditor.document.getText(writtenRange);
                         changeHistory.push({
@@ -383,43 +463,24 @@ function activate(context) {
                 }
                 case 'applyProposal': {
                     const proposal = message.text ?? '';
-                    const mode = message.mode ?? 'replace';
                     if (!originalEditor.document.isClosed) {
-                        const originalText = mode === 'replace'
-                            ? originalEditor.document.getText(selectionRange)
-                            : '';
-                        let writtenRange;
+                        // Always replace mode
+                        const originalText = originalEditor.document.getText(selectionRange);
                         let startPos = selectionRange.start;
                         let endPos;
-                        if (mode === 'insert') {
-                            // Insert instantly
-                            await originalEditor.edit(editBuilder => {
-                                editBuilder.insert(selectionRange.start, proposal);
-                            });
-                            // Calculate end position
-                            const lines = proposal.split('\n');
-                            if (lines.length === 1) {
-                                endPos = new vscode.Position(startPos.line, startPos.character + proposal.length);
-                            }
-                            else {
-                                endPos = new vscode.Position(startPos.line + lines.length - 1, lines[lines.length - 1].length);
-                            }
+                        // Replace instantly
+                        await originalEditor.edit(editBuilder => {
+                            editBuilder.replace(selectionRange, proposal);
+                        });
+                        // Calculate end position
+                        const lines = proposal.split('\n');
+                        if (lines.length === 1) {
+                            endPos = new vscode.Position(startPos.line, startPos.character + proposal.length);
                         }
                         else {
-                            // Replace instantly
-                            await originalEditor.edit(editBuilder => {
-                                editBuilder.replace(selectionRange, proposal);
-                            });
-                            // Calculate end position
-                            const lines = proposal.split('\n');
-                            if (lines.length === 1) {
-                                endPos = new vscode.Position(startPos.line, startPos.character + proposal.length);
-                            }
-                            else {
-                                endPos = new vscode.Position(startPos.line + lines.length - 1, lines[lines.length - 1].length);
-                            }
+                            endPos = new vscode.Position(startPos.line + lines.length - 1, lines[lines.length - 1].length);
                         }
-                        writtenRange = new vscode.Range(startPos, endPos);
+                        const writtenRange = new vscode.Range(startPos, endPos);
                         // Track this change
                         const newText = originalEditor.document.getText(writtenRange);
                         changeHistory.push({
@@ -466,7 +527,7 @@ function deactivate() { }
  * (hier: wir sammeln alles und schreiben es in einem Rutsch)
  */
 async function callBackendAndStreamIntoEditor(opts) {
-    const { editor, selectionRange, selectedText, userPrompt, mode } = opts;
+    const { editor, selectionRange, selectedText, userPrompt } = opts;
     const url = new url_1.URL(BACKEND_STREAM_URL);
     const isHttps = url.protocol === 'https:';
     const httpModule = isHttps ? https : http;
@@ -510,35 +571,19 @@ async function callBackendAndStreamIntoEditor(opts) {
         req.end();
     });
     const backendText = stripCodeFences(backendTextRaw);
-    // Apply instantly without streaming
+    // Apply instantly without streaming (always replace mode)
     let startPos = selectionRange.start;
     let endPos;
-    if (mode === 'replace') {
-        await editor.edit(editBuilder => {
-            editBuilder.replace(selectionRange, backendText);
-        });
-        // Calculate end position
-        const lines = backendText.split('\n');
-        if (lines.length === 1) {
-            endPos = new vscode.Position(startPos.line, startPos.character + backendText.length);
-        }
-        else {
-            endPos = new vscode.Position(startPos.line + lines.length - 1, lines[lines.length - 1].length);
-        }
+    await editor.edit(editBuilder => {
+        editBuilder.replace(selectionRange, backendText);
+    });
+    // Calculate end position
+    const lines = backendText.split('\n');
+    if (lines.length === 1) {
+        endPos = new vscode.Position(startPos.line, startPos.character + backendText.length);
     }
     else {
-        // Insert mode
-        await editor.edit(editBuilder => {
-            editBuilder.insert(selectionRange.start, backendText);
-        });
-        // Calculate end position
-        const lines = backendText.split('\n');
-        if (lines.length === 1) {
-            endPos = new vscode.Position(startPos.line, startPos.character + backendText.length);
-        }
-        else {
-            endPos = new vscode.Position(startPos.line + lines.length - 1, lines[lines.length - 1].length);
-        }
+        endPos = new vscode.Position(startPos.line + lines.length - 1, lines[lines.length - 1].length);
     }
     return new vscode.Range(startPos, endPos);
 }
@@ -638,7 +683,118 @@ async function getBackendPreview(originalCode, userPrompt) {
     });
 }
 /**
- * dein HTML – inkl. Accept/Reject im Chat
+ * Get inline AI suggestion for live mode
+ */
+let suggestionCache = new Map();
+let pendingRequest = null;
+async function getInlineSuggestion(context, languageId, token) {
+    // Create cache key
+    const cacheKey = `${languageId}:${context.slice(-200)}`; // Last 200 chars
+    // Check cache (valid for 30 seconds)
+    const cached = suggestionCache.get(cacheKey);
+    if (cached && Date.now() - cached.timestamp < 30000) {
+        return cached.suggestion;
+    }
+    // If there's already a pending request, wait for it
+    if (pendingRequest) {
+        try {
+            return await pendingRequest;
+        }
+        catch {
+            // If the pending request fails, continue to make a new one
+        }
+    }
+    // Create the request promise
+    pendingRequest = (async () => {
+        const url = new url_1.URL(BACKEND_GENERATE_URL);
+        const isHttps = url.protocol === 'https:';
+        const httpModule = isHttps ? https : http;
+        // Create a prompt for inline completion
+        const prompt = `Continue writing this ${languageId} code. Provide only the next line or completion, nothing else:`;
+        const postData = new URLSearchParams({
+            original_code: context,
+            user_prompt: prompt
+        }).toString();
+        const options = {
+            method: 'POST',
+            hostname: url.hostname,
+            port: url.port ? Number(url.port) : (isHttps ? 443 : 80),
+            path: url.pathname,
+            headers: {
+                'Content-Type': 'application/x-www-form-urlencoded',
+                'Content-Length': Buffer.byteLength(postData)
+            },
+            timeout: 5000 // 5 second timeout for inline suggestions
+        };
+        return new Promise((resolve, reject) => {
+            if (token.isCancellationRequested) {
+                reject(new Error('Cancelled'));
+                return;
+            }
+            const chunks = [];
+            const req = httpModule.request(options, res => {
+                if (res.statusCode && res.statusCode >= 400) {
+                    reject(new Error(`Backend responded with ${res.statusCode}`));
+                    return;
+                }
+                res.on('data', (chunk) => {
+                    if (token.isCancellationRequested) {
+                        req.destroy();
+                        reject(new Error('Cancelled'));
+                        return;
+                    }
+                    chunks.push(chunk);
+                });
+                res.on('end', () => {
+                    if (token.isCancellationRequested) {
+                        reject(new Error('Cancelled'));
+                        return;
+                    }
+                    const fullText = Buffer.concat(chunks).toString('utf-8');
+                    const cleaned = stripCodeFences(fullText).trim();
+                    // Cache the result
+                    suggestionCache.set(cacheKey, {
+                        suggestion: cleaned,
+                        timestamp: Date.now()
+                    });
+                    // Clean old cache entries (keep last 10)
+                    if (suggestionCache.size > 10) {
+                        const entries = Array.from(suggestionCache.entries());
+                        entries.sort((a, b) => b[1].timestamp - a[1].timestamp);
+                        suggestionCache = new Map(entries.slice(0, 10));
+                    }
+                    resolve(cleaned);
+                });
+                res.on('error', (err) => {
+                    reject(err);
+                });
+            });
+            req.on('error', err => {
+                reject(err);
+            });
+            req.on('timeout', () => {
+                req.destroy();
+                reject(new Error('Request timeout'));
+            });
+            // Handle cancellation
+            token.onCancellationRequested(() => {
+                req.destroy();
+                reject(new Error('Cancelled'));
+            });
+            req.write(postData);
+            req.end();
+        });
+    })();
+    try {
+        const result = await pendingRequest;
+        return result;
+    }
+    finally {
+        pendingRequest = null;
+    }
+}
+/**
+ * HTML with no mode selection buttons
  */
 function getWebviewContent(selectedText) {
     const escapedSelectedText = escapeHtml(selectedText).slice(0, 300) || '— no selection —';
@@ -845,46 +1001,13 @@ function getWebviewContent(selectedText) {
         flex-shrink: 0;
       }
       
-      .section-label {
-        font-size: 12px;
-        font-weight: 600;
-        color: var(--text-muted);
-        text-transform: uppercase;
-        letter-spacing: 0.05em;
-        margin-bottom: 10px;
-      }
-      
-      .mode-row {
+      .revert-row {
         display: flex;
         gap: 8px;
         margin-bottom: 16px;
-        flex-wrap: wrap;
       }
       
-      .mode-btn {
-        background: transparent;
-        border: 1px solid var(--border);
-        border-radius: 10px;
-        padding: 8px 16px;
-        font-size: 13px;
-        font-weight: 500;
-        color: var(--text-muted);
-        cursor: pointer;
-        transition: all 0.15s ease;
-      }
-      
-      .mode-btn:hover {
-        border-color: var(--accent);
-        color: var(--text);
-      }
-      
-      .mode-btn.active {
-        background: var(--accent);
-        border-color: var(--accent);
-        color: var(--bg);
-      }
-      
-      .preview-btn {
+      .revert-btn {
         background: var(--surface2);
         border: 1px solid var(--border);
         border-radius: 10px;
@@ -896,19 +1019,13 @@ function getWebviewContent(selectedText) {
         transition: all 0.15s ease;
       }
       
-      .preview-btn:hover:not(:disabled) {
+      .revert-btn:hover:not(:disabled) {
         background: var(--accent);
         border-color: var(--accent);
         color: var(--bg);
       }
       
-      .preview-btn.active {
-        background: var(--warning);
-        border-color: var(--warning);
-        color: var(--bg);
-      }
-      
-      .preview-btn:disabled {
+      .revert-btn:disabled {
         opacity: 0.4;
         cursor: not-allowed;
       }
@@ -1015,6 +1132,7 @@ function getWebviewContent(selectedText) {
         </div>
         <div class="title-right">
           <div class="lang-label" id="langLabel">Unknown file</div>
+          <button id="liveBtn" class="theme-btn" style="margin-right: 8px;">⚡ Live Mode</button>
           <button id="themeBtn" class="theme-btn">☀️ Light</button>
         </div>
       </div>
@@ -1030,12 +1148,8 @@ function getWebviewContent(selectedText) {
       </div>
 
       <div class="inputs">
-        <div class="section-label">Action Mode</div>
-        <div class="mode-row">
-          <button class="mode-btn active" data-mode="replace" id="modeReplace">Replace Selection</button>
-          <button class="mode-btn" data-mode="insert" id="modeInsert">Insert at Selection</button>
-          <button class="preview-btn" id="previewBtn">👁️ Preview Mode: OFF</button>
-          <button class="preview-btn" id="revertBtn" disabled>↶ Revert</button>
+        <div class="revert-row">
+          <button class="revert-btn" id="revertBtn" disabled>↶ Revert</button>
         </div>
 
         <div class="input-row">
@@ -1044,7 +1158,7 @@ function getWebviewContent(selectedText) {
         </div>
 
         <div class="footer-hint">
-          <span>Press <strong>Enter</strong> to send • <span id="previewModeHint">Direct apply mode</span></span>
+          <span>Press <strong>Enter</strong> to send</span>
           <span style="opacity:.7;">Powered by Ottagen</span>
         </div>
       </div>
@@ -1053,10 +1167,6 @@ function getWebviewContent(selectedText) {
     <script>
       (function() {
         const vscode = acquireVsCodeApi();
-        let currentMode = 'replace';
-        let previewMode = false;
-        let currentProposalText = '';
-        let currentProposalMode = 'replace';
 
         function escapeHtml(text) {
           const div = document.createElement('div');
@@ -1080,43 +1190,16 @@ function getWebviewContent(selectedText) {
           if (!val) return;
           
           addBubble(escapeHtml(val), 'user');
-          
-          if (previewMode) {
-            addBubble('🔍 Generating preview...', 'system');
-            vscode.postMessage({ command: 'previewChange', text: val, mode: currentMode });
-          } else {
-            vscode.postMessage({ command: 'send', text: val, mode: currentMode });
-            input.value = '';
-          }
-        }
-
-        function togglePreviewMode() {
-          previewMode = !previewMode;
-          const previewBtn = document.getElementById('previewBtn');
-          const previewModeHint = document.getElementById('previewModeHint');
-          const sendBtn = document.getElementById('sendBtn');
-          
-          if (previewMode) {
-            previewBtn.classList.add('active');
-            previewBtn.textContent = '👁️ Preview Mode: ON';
-            previewModeHint.textContent = 'Preview mode - review before applying';
-            sendBtn.textContent = 'Generate Preview';
-          } else {
-            previewBtn.classList.remove('active');
-            previewBtn.textContent = '👁️ Preview Mode: OFF';
-            previewModeHint.textContent = 'Direct apply mode';
-            sendBtn.textContent = 'Send';
-          }
+          vscode.postMessage({ command: 'send', text: val });
+          input.value = '';
         }
 
         window.addEventListener('DOMContentLoaded', function() {
           const input = document.getElementById('msgInput');
           const sendBtn = document.getElementById('sendBtn');
-          const modeReplace = document.getElementById('modeReplace');
-          const modeInsert = document.getElementById('modeInsert');
-          const previewBtn = document.getElementById('previewBtn');
           const revertBtn = document.getElementById('revertBtn');
           const themeBtn = document.getElementById('themeBtn');
+          const liveBtn = document.getElementById('liveBtn');
 
           sendBtn.addEventListener('click', function(e) {
             e.preventDefault();
@@ -1130,22 +1213,6 @@ function getWebviewContent(selectedText) {
             }
           });
 
-          modeReplace.addEventListener('click', function() {
-            currentMode = 'replace';
-            modeReplace.classList.add('active');
-            modeInsert.classList.remove('active');
-          });
-          
-          modeInsert.addEventListener('click', function() {
-            currentMode = 'insert';
-            modeInsert.classList.add('active');
-            modeReplace.classList.remove('active');
-          });
-
-          previewBtn.addEventListener('click', function() {
-            togglePreviewMode();
-          });
-
           revertBtn.addEventListener('click', function() {
             vscode.postMessage({ command: 'revert' });
           });
@@ -1156,6 +1223,10 @@ function getWebviewContent(selectedText) {
             const next = current === 'dark' ? 'light' : 'dark';
             html.setAttribute('data-theme', next);
             themeBtn.textContent = next === 'dark' ? '☀️ Light' : '🌙 Dark';
+          });
+
+          liveBtn.addEventListener('click', function() {
+            vscode.postMessage({ command: 'toggleLiveMode' });
           });
 
           input.focus();
@@ -1171,6 +1242,21 @@ function getWebviewContent(selectedText) {
           if (message.command === 'setLang') {
             document.getElementById('langLabel').textContent = message.lang;
           }
+
+          if (message.command === 'liveModeStatus') {
+            const liveBtn = document.getElementById('liveBtn');
+            if (message.enabled) {
+              liveBtn.textContent = '⚡ Live: ON';
+              liveBtn.style.background = 'var(--success)';
+              liveBtn.style.color = 'white';
+              liveBtn.style.borderColor = 'var(--success)';
+            } else {
+              liveBtn.textContent = '⚡ Live Mode';
+              liveBtn.style.background = 'var(--surface2)';
+              liveBtn.style.color = 'var(--text)';
+              liveBtn.style.borderColor = 'var(--border)';
+            }
+          }
           
           if (message.command === 'enableRevert') {
             const revertBtn = document.getElementById('revertBtn');
@@ -1179,61 +1265,6 @@ function getWebviewContent(selectedText) {
             revertBtn.style.cursor = message.canRevert ? 'pointer' : 'not-allowed';
           }
           
-          if (message.command === 'showProposal') {
-            const chat = document.getElementById('chat');
-            const input = document.getElementById('msgInput');
-            
-            currentProposalText = message.text;
-            currentProposalMode = message.mode || 'replace';
-            
-            const div = document.createElement('div');
-            div.className = 'bubble system proposal';
-            
-            const codePreview = document.createElement('div');
-            codePreview.style.cssText = 'max-height: 300px; overflow-y: auto; background: var(--bg); padding: 12px; border-radius: 8px; margin-top: 8px;';
-            
-            const codeElement = document.createElement('pre');
-            codeElement.style.cssText = 'margin: 0; white-space: pre-wrap; word-wrap: break-word; font-family: Monaco, Menlo, Consolas, monospace; font-size: 13px; line-height: 1.5;';
-            codeElement.textContent = message.text;
-            
-            codePreview.appendChild(codeElement);
-            
-            div.innerHTML = '<strong>💡 Preview - ' + (currentProposalMode === 'replace' ? 'Replace' : 'Insert') + ' mode:</strong>';
-            div.appendChild(codePreview);
-            
-            const actions = document.createElement('div');
-            actions.className = 'proposal-actions';
-
-            const applyBtn = document.createElement('button');
-            applyBtn.className = 'btn-outline';
-            applyBtn.style.cssText = 'background: var(--success); color: white; border-color: var(--success);';
-            applyBtn.textContent = '✓ Apply to Editor';
-            applyBtn.addEventListener('click', function() {
-              vscode.postMessage({ 
-                command: 'applyProposal', 
-                text: currentProposalText,
-                mode: currentProposalMode
-              });
-              div.remove();
-              input.value = '';
-            });
-
-            const discardBtn = document.createElement('button');
-            discardBtn.className = 'btn-outline';
-            discardBtn.textContent = '✕ Discard';
-            discardBtn.addEventListener('click', function() {
-              vscode.postMessage({ command: 'discardProposal' });
-              div.remove();
-            });
-
-            actions.appendChild(applyBtn);
-            actions.appendChild(discardBtn);
-            div.appendChild(actions);
-
-            chat.appendChild(div);
-            chat.scrollTop = chat.scrollHeight;
-          }
-
           if (message.command === 'showChangeActions') {
             const chat = document.getElementById('chat');
 
