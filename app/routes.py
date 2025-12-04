@@ -37,7 +37,6 @@ def generate_stream():
         return {"error": "Missing parameters"}, 400
 
     generator = CodeGenerator()
-
     def generate_chunks():
         try:
             for chunk in generator.stream_refactor(original_code, user_prompt):
