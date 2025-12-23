@@ -58,7 +58,7 @@ def get_model(variant: str):
     if v == "finetuned":
         return finetuned_model
     raise ValueError("variant must be 'base' or 'finetuned'")
-
+#
 def format_prompt(system: str, user: str) -> str:
     return (
         f"<|im_start|>system\n{system}<|im_end|>\n"
