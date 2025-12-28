@@ -1,93 +1,259 @@
-# Ottawa
+# Ottawa - AI Code Refactoring Extension
 
+Ottawa is a VS Code extension that uses fine-tuned AI models to refactor and improve code based on user prompts.
 
+## Prerequisites
 
-## Getting started
+- **Python 3.10+** (tested with 3.10)
+- **Node.js 18+** and npm
+- **VS Code 1.105.0+**
+- **Git**
+- (Optional) CUDA-compatible GPU for faster inference
 
-To make it easy for you to get started with GitLab, here's a list of recommended next steps.
-
-Already a pro? Just edit this README.md and make it your own. Want to make it easy? [Use the template at the bottom](#editing-this-readme)!
-
-## Add your files
-
-- [ ] [Create](https://docs.gitlab.com/ee/user/project/repository/web_editor.html#create-a-file) or [upload](https://docs.gitlab.com/ee/user/project/repository/web_editor.html#upload-a-file) files
-- [ ] [Add files using the command line](https://docs.gitlab.com/topics/git/add_files/#add-files-to-a-git-repository) or push an existing Git repository with the following command:
+## Project Structure
 
 ```
-cd existing_repo
-git remote add origin https://gitlab.lrz.de/bpc-ws-2526/ottawa.git
-git branch -M main
-git push -uf origin main
+ottawa/
+├── app/                    # Flask backend
+│   ├── ai/                # AI model handlers
+│   ├── routes.py          # API endpoints
+│   └── templates/         # Web UI
+├── ottagen/               # VS Code extension
+│   └── src/
+│       └── extension.ts   # Extension entry point
+├── requirements.txt       # Python dependencies
+└── run.py                # Flask server entry point
 ```
 
-## Integrate with your tools
+---
 
-- [ ] [Set up project integrations](https://gitlab.lrz.de/bpc-ws-2526/ottawa/-/settings/integrations)
+## Installation & Setup
 
-## Collaborate with your team
+### 1. Clone the Repository
 
-- [ ] [Invite team members and collaborators](https://docs.gitlab.com/ee/user/project/members/)
-- [ ] [Create a new merge request](https://docs.gitlab.com/ee/user/project/merge_requests/creating_merge_requests.html)
-- [ ] [Automatically close issues from merge requests](https://docs.gitlab.com/ee/user/project/issues/managing_issues.html#closing-issues-automatically)
-- [ ] [Enable merge request approvals](https://docs.gitlab.com/ee/user/project/merge_requests/approvals/)
-- [ ] [Set auto-merge](https://docs.gitlab.com/user/project/merge_requests/auto_merge/)
+```bash
+git clone <your-repo-url>
+cd ottawa
+```
 
-## Test and Deploy
+### 2. Set Up Python Environment
 
-Use the built-in continuous integration in GitLab.
+```bash
+# Create virtual environment
+python -m venv ai-refactor
+source ai-refactor/bin/activate  # On Windows: ai-refactor\Scripts\activate
 
-- [ ] [Get started with GitLab CI/CD](https://docs.gitlab.com/ee/ci/quick_start/)
-- [ ] [Analyze your code for known vulnerabilities with Static Application Security Testing (SAST)](https://docs.gitlab.com/ee/user/application_security/sast/)
-- [ ] [Deploy to Kubernetes, Amazon EC2, or Amazon ECS using Auto Deploy](https://docs.gitlab.com/ee/topics/autodevops/requirements.html)
-- [ ] [Use pull-based deployments for improved Kubernetes management](https://docs.gitlab.com/ee/user/clusters/agent/)
-- [ ] [Set up protected environments](https://docs.gitlab.com/ee/ci/environments/protected_environments.html)
+# Install dependencies
+pip install -r requirements.txt
+```
 
-***
+### 3. Configure Hugging Face Token
 
-# Editing this README
+Create a `.env` file in the project root:
 
-When you're ready to make this README your own, just edit this file and use the handy template below (or feel free to structure it however you want - this is just a starting point!). Thanks to [makeareadme.com](https://www.makeareadme.com/) for this template.
+```bash
+echo "HUGGINGFACE_TOKEN=your_hf_token_here" > .env
+```
 
-## Suggestions for a good README
+Get your token from [Hugging Face Settings](https://huggingface.co/settings/tokens).
 
-Every project is different, so consider which of these sections apply to yours. The sections used in the template are suggestions for most open source projects. Also keep in mind that while a README can be too long and detailed, too long is better than too short. If you think your README is too long, consider utilizing another form of documentation rather than cutting out information.
+### 4. Set Up VS Code Extension
 
-## Name
-Choose a self-explaining name for your project.
+```bash
+cd ottagen
+npm install
+npm run build
+cd ..
+```
 
-## Description
-Let people know what your project can do specifically. Provide context and add a link to any reference visitors might be unfamiliar with. A list of Features or a Background subsection can also be added here. If there are alternatives to your project, this is a good place to list differentiating factors.
+---
 
-## Badges
-On some READMEs, you may see small images that convey metadata, such as whether or not all the tests are passing for the project. You can use Shields to add some to your README. Many services also have instructions for adding a badge.
+## Running the Extension
 
-## Visuals
-Depending on what you are making, it can be a good idea to include screenshots or even a video (you'll frequently see GIFs rather than actual videos). Tools like ttygif can help, but check out Asciinema for a more sophisticated method.
+### Step 1: Start the Backend (Flask Server)
 
-## Installation
-Within a particular ecosystem, there may be a common way of installing things, such as using Yarn, NuGet, or Homebrew. However, consider the possibility that whoever is reading your README is a novice and would like more guidance. Listing specific steps helps remove ambiguity and gets people to using your project as quickly as possible. If it only runs in a specific context like a particular programming language version or operating system or has dependencies that have to be installed manually, also add a Requirements subsection.
+The backend handles AI inference requests from the extension.
 
-## Usage
-Use examples liberally, and show the expected output if you can. It's helpful to have inline the smallest example of usage that you can demonstrate, while providing links to more sophisticated examples if they are too long to reasonably include in the README.
+```bash
+# From project root, with virtual environment activated
+python run.py
+```
 
-## Support
-Tell people where they can go to for help. It can be any combination of an issue tracker, a chat room, an email address, etc.
+The server will run on `http://localhost:5000` by default.
 
-## Roadmap
-If you have ideas for releases in the future, it is a good idea to list them in the README.
+**Keep this terminal running** while using the extension.
 
-## Contributing
-State if you are open to contributions and what your requirements are for accepting them.
+### Step 2: Launch the Extension in VS Code
 
-For people who want to make changes to your project, it's helpful to have some documentation on how to get started. Perhaps there is a script that they should run or some environment variables that they need to set. Make these steps explicit. These instructions could also be useful to your future self.
+1. Open the `ottagen` folder in VS Code:
+   ```bash
+   code ottagen/
+   ```
 
-You can also document commands to lint the code or run tests. These steps help to ensure high code quality and reduce the likelihood that the changes inadvertently break something. Having instructions for running tests is especially helpful if it requires external setup, such as starting a Selenium server for testing in a browser.
+2. Press **F5** to launch the extension in a new VS Code window (Extension Development Host).
 
-## Authors and acknowledgment
-Show your appreciation to those who have contributed to the project.
+3. In the new window, open any code file.
+
+### Step 3: Use the Extension
+
+1. **Select code** you want to refactor in the editor.
+
+2. **Right-click** on the selection and choose:
+   - "Adjust the selected Code with Ottagen"
+   
+   Or use the command palette (`Ctrl+Shift+P` / `Cmd+Shift+P`) and search for:
+   - "Adjust the selected Code with Ottagen"
+
+3. **Enter your prompt** when asked (e.g., "Add type hints", "Optimize performance", "Add error handling").
+
+4. The extension will send your code and prompt to the backend, and display the refactored code.
+
+---
+
+## Workflow Summary
+
+Every time you want to use the extension:
+
+1. **Activate Python environment:**
+   ```bash
+   source ai-refactor/bin/activate
+   ```
+
+2. **Start Flask backend:**
+   ```bash
+   python run.py
+   ```
+
+3. **Open extension in VS Code:**
+   ```bash
+   code ottagen/
+   ```
+
+4. **Press F5** to launch the extension.
+
+5. **Use the extension** in the new VS Code window.
+
+---
+
+## Development Mode
+
+If you're making changes to the extension:
+
+### Watch Mode (Auto-Recompile)
+
+```bash
+cd ottagen
+npm run watch
+```
+
+This will automatically recompile TypeScript files when you save changes.
+
+### Reload Extension
+
+After making changes:
+- In the Extension Development Host window, press `Ctrl+R` (Windows/Linux) or `Cmd+R` (Mac) to reload the extension.
+
+---
+
+## Troubleshooting
+
+### Extension Not Responding
+
+**Check if backend is running:**
+```bash
+# Should see "Running on http://127.0.0.1:5000"
+python run.py
+```
+
+**Check VS Code Developer Tools:**
+- In the Extension Development Host window: Help → Toggle Developer Tools
+- Look for errors in the Console tab
+
+### Missing Dependencies
+
+```bash
+# Python dependencies
+pip install -r requirements.txt
+
+# Node.js dependencies
+cd ottagen
+npm install
+```
+
+### Import Errors
+
+Ensure you're running the backend from the project root:
+```bash
+# ✅ Correct (from ottawa/ directory)
+python run.py
+
+# ❌ Wrong
+cd app && python run.py
+```
+
+### Extension Not Loading in VS Code
+
+1. Rebuild the extension:
+   ```bash
+   cd ottagen
+   npm run build
+   ```
+
+2. Restart VS Code and press F5 again.
+
+3. Check that `ottagen/out/extension.js` exists after building.
+
+### Hugging Face Authentication Issues
+
+```bash
+# Re-login via CLI
+huggingface-cli login
+
+# Or ensure .env file has valid token
+cat .env
+# Should show: HUGGINGFACE_TOKEN=hf_xxxxx
+```
+
+### Slow Inference
+
+The extension uses the `jonathanyly/qwen2-bpc` model (fine-tuned Qwen 2.5 0.5B):
+- **CPU:** Inference takes 5-30 seconds per request
+- **GPU:** Much faster (1-5 seconds)
+
+If too slow, you can modify `app/ai/code_generator.py` to use a smaller model or reduce `max_new_tokens`.
+
+---
+
+## Configuration
+
+### Backend Settings
+
+Edit `app/ai/code_generator.py` to change:
+- Model ID (currently `jonathanyly/qwen2-bpc`)
+- Generation parameters (temperature, max_tokens)
+- Server port (default: 5000)
+
+### Extension Settings
+
+Edit `ottagen/package.json` to modify:
+- Command names and titles
+- Keyboard shortcuts
+- Context menu placement
+
+---
+
+## Tech Stack
+
+- **Backend:** Flask, PyTorch, Transformers
+- **Extension:** TypeScript, VS Code Extension API
+- **Model:** Fine-tuned Qwen 2.5 (0.5B) from `jonathanyly/qwen2-bpc`
+
+---
 
 ## License
-For open source projects, say how it is licensed.
 
-## Project status
-If you have run out of energy or time for your project, put a note at the top of the README saying that development has slowed down or stopped completely. Someone may choose to fork your project or volunteer to step in as a maintainer or owner, allowing your project to keep going. You can also make an explicit request for maintainers.
+[Add your license here]
+
+## Contributors
+
+[Add contributors here]

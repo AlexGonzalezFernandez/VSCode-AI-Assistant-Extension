@@ -1,2 +1,14 @@
 Flask
 requests
+torch
+transformers
+datasets
+peft
+trl
+huggingface-hub
+python-dotenv
+evaluate
+rouge-score
+sacrebleu
+bitsandbytes
+protobuf
