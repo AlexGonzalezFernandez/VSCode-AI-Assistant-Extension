@@ -3,10 +3,7 @@ import torch
 from transformers import AutoModelForCausalLM, AutoTokenizer
 from peft import PeftModel
 
-# Prevent accidental bitsandbytes init on macOS (best fix: uninstall bitsandbytes)
-os.environ.setdefault("BITSANDBYTES_NOWELCOME", "1")
-
-ADAPTER_NAME = "jonathanyly/qwen2-bpc"
+ADAPTER_NAME = "jonathanyly/qwen2-bpc_new"
 BASE_NAME = "Qwen/Qwen2.5-0.5B-Instruct"
 
 if torch.backends.mps.is_available():
@@ -28,10 +25,7 @@ tokenizer.padding_side = "right"
 
 dtype = torch.float16 if device != "cpu" else torch.float32
 
-# IMPORTANT:
-# Load TWO separate base models so "base" is truly base, and "finetuned" is base+adapter.
-# If you wrap the same base_model with PEFT, the underlying model can effectively be shared,
-# causing base vs finetuned to look identical.
+#We load base model and base + adapter
 base_model = AutoModelForCausalLM.from_pretrained(
     BASE_NAME,
     torch_dtype=dtype,
@@ -58,7 +52,7 @@ def get_model(variant: str):
     if v == "finetuned":
         return finetuned_model
     raise ValueError("variant must be 'base' or 'finetuned'")
-#
+
 def format_prompt(system: str, user: str) -> str:
     return (
         f"<|im_start|>system\n{system}<|im_end|>\n"

@@ -1,12 +1,11 @@
 import threading
 from typing import Generator
-
 from transformers import TextIteratorStreamer
-
 from ai.model import tokenizer, device, format_prompt, get_model
 
 
 class CodeGenerator:
+
     def __init__(self, model_variant: str = "finetuned"):
         self.model_variant = model_variant
         self.model = get_model(model_variant)

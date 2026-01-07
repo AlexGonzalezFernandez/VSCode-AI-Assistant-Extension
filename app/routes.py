@@ -19,20 +19,15 @@ def generate_stream():
     if not original_code or not user_prompt:
         return {"error": "Missing parameters"}, 400
 
-    # SSE helper (only used for compare mode)
     def sse(event: str, data: str) -> str:
-        # SSE requires EACH newline to be its own data: line
         data = (data or "").replace("\r\n", "\n").replace("\r", "\n")
         lines = data.split("\n")
         payload = "\n".join([f"data: {line}" for line in lines])
         return f"event: {event}\n{payload}\n\n"
+    
 
-    # ✅ IMPORTANT FIX:
-    # If model_variant is a SINGLE model, return plain text (NOT SSE),
-    # because your extension's single-model path expects raw code, not event frames.
     if model_variant in {"base", "finetuned"}:
         gen = CodeGenerator(model_variant=model_variant)
-
         @stream_with_context
         def plain_chunks():
             try:
