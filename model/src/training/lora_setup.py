@@ -33,6 +33,6 @@ class LoRASetup:
             fp16=False, # Set based on hardware (MPS vs CUDA)
             bf16=False,
             max_steps=-1,
-            group_by_length=True,
-            dataset_kwargs={'add_special_tokens': False, 'append_concat_token': False}
+            group_by_length=False,
+            packing=True,
         )

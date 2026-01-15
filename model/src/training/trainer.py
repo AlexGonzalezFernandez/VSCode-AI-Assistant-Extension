@@ -22,11 +22,14 @@ class TrainingExecutor:
         # 3. Instantiate LoRASetup for getting configs later
         self.lora_setup = LoRASetup(config)
 
-    def execute_training(self, train_dataset, formatting_func):
+    def execute_training(self, train_dataset,formatting_func):
         """
         Executes the SFT Training loop using models and configs provided by
         other components.
         """
+        print(train_dataset.column_names)
+        print(type(train_dataset[0].get("text")))
+        print(train_dataset[0].get("text"))
         # 1. Get necessary configurations from the dedicated setup class
         peft_config = self.lora_setup.setup_lora()
         sft_args = self.lora_setup.setup_sft_args() # Helper method to simplify the flow
