@@ -1,5 +1,5 @@
 from flask import Blueprint, render_template, request, Response, stream_with_context
-from ai.code_generator import CodeGenerator
+from .ai.code_generator import CodeGenerator
 
 bp = Blueprint("main", __name__)
 
