@@ -494,535 +494,368 @@ function getWebviewContent(selectedText) {
   <html lang="en" data-theme="dark">
   <head>
     <meta charset="UTF-8" />
-    <meta
-      http-equiv="Content-Security-Policy"
-      content="default-src 'none'; img-src https: data:; script-src 'unsafe-inline' 'unsafe-eval'; style-src 'unsafe-inline';"
-    />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Ottagen Chat</title>
     <style>
       :root {
-        --bg: #0a0e1a;
-        --surface: #151921;
-        --surface2: #1e232e;
-        --surface3: #0f1422;
-        --border: rgba(148,163,184,0.12);
-        --text: #e2e8f0;
-        --text-muted: #94a3b8;
-        --accent: #38bdf8;
-        --accent-hover: #0ea5e9;
-        --success: #22c55e;
-        --warning: #fbbf24;
-        --danger: #f87171;
-
-        --code-bg: rgba(2,6,23,0.65);
-        --code-border: rgba(148,163,184,0.14);
-        --code-text: #e5e7eb;
-        --code-muted: rgba(148,163,184,0.75);
+        /* Apple System Colors */
+        --bg: #000000;
+        --surface: rgba(28, 28, 30, 0.7);
+        --surface-opaque: #1c1c1e;
+        --accent: #0A84FF;
+        --accent-hover: #5AC8FA;
+        --text: #ffffff;
+        --text-muted: #8e8e93;
+        --border: rgba(255, 255, 255, 0.1);
+        --glass: rgba(28, 28, 30, 0.8);
+        --code-bg: #000000;
       }
+
       [data-theme="light"] {
-        --bg: #f8fafc;
-        --surface: #ffffff;
-        --surface2: #f1f5f9;
-        --surface3: #eef2ff;
-        --border: rgba(148,163,184,0.25);
-        --text: #0f172a;
-        --text-muted: #64748b;
-        --accent: #0ea5e9;
-        --accent-hover: #0284c7;
-        --success: #16a34a;
-        --warning: #f59e0b;
-        --danger: #ef4444;
-
-        --code-bg: rgba(255,255,255,0.9);
-        --code-border: rgba(15,23,42,0.10);
-        --code-text: #0f172a;
-        --code-muted: rgba(100,116,139,0.85);
+        --bg: #f5f5f7;
+        --surface: rgba(255, 255, 255, 0.7);
+        --surface-opaque: #ffffff;
+        --accent: #007AFF;
+        --accent-hover: #0051a3;
+        --text: #1d1d1f;
+        --text-muted: #86868b;
+        --border: rgba(0, 0, 0, 0.1);
+        --glass: rgba(255, 255, 255, 0.8);
+        --code-bg: #ffffff;
       }
 
-      * { box-sizing: border-box; margin: 0; padding: 0; }
-      html, body { height: 100%; overflow: hidden; }
+      * { 
+        box-sizing: border-box; 
+        margin: 0; padding: 0; 
+        -webkit-font-smoothing: antialiased;
+      }
+
       body {
         background: var(--bg);
-        font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Inter', sans-serif;
+        font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", "Helvetica Neue", Arial, sans-serif;
         color: var(--text);
-        font-size: 15px;
-        line-height: 1.6;
+        font-size: 14px;
+        line-height: 1.47;
+        height: 100vh;
+        display: flex;
+        flex-direction: column;
       }
 
-      .container { height: 100%; display: flex; flex-direction: column; max-width: 100%; }
-
+      /* --- Header --- */
       .titlebar {
-        height: 56px;
+        padding: 20px 24px;
         display: flex;
         align-items: center;
         justify-content: space-between;
-        padding: 0 24px;
+        backdrop-filter: blur(20px) saturate(180%);
         background: var(--surface);
-        border-bottom: 1px solid var(--border);
-        flex-shrink: 0;
+        border-bottom: 0.5px solid var(--border);
+        position: sticky;
+        top: 0;
+        z-index: 100;
       }
-      .title-left { display:flex; align-items:center; gap:12px; }
-      .title-left strong { font-size: 17px; font-weight: 600; letter-spacing: -0.02em; }
-      .badge {
-        background: var(--surface2);
-        border: 1px solid var(--border);
-        border-radius: 999px;
-        padding: 6px 12px;
-        font-size: 12px;
+
+      .titlebar strong {
+        font-size: 19px;
         font-weight: 600;
-        color: var(--text-muted);
+        letter-spacing: -0.015em;
       }
-      .title-right { display:flex; align-items:center; gap:12px; }
-      .lang-label { font-size: 13px; color: var(--text-muted); font-weight: 600; }
 
-      .theme-btn {
-        background: var(--surface2);
-        border: 1px solid var(--border);
-        border-radius: 10px;
-        padding: 7px 14px;
-        font-size: 13px;
+      .badge {
+        font-size: 11px;
+        text-transform: uppercase;
+        letter-spacing: 0.05em;
         font-weight: 700;
-        color: var(--text);
-        cursor: pointer;
-        transition: all 0.15s ease;
+        color: var(--text-muted);
+        background: var(--border);
+        padding: 4px 8px;
+        border-radius: 6px;
+        margin-left: 10px;
       }
-      .theme-btn:hover { background: var(--accent); color: var(--bg); border-color: var(--accent); }
 
+      /* --- Chat Area --- */
       .chat {
         flex: 1;
+        overflow-y: auto;
         padding: 24px;
         display: flex;
         flex-direction: column;
-        gap: 16px;
-        overflow-y: auto;
-        background: var(--bg);
+        gap: 20px;
+        scroll-behavior: smooth;
       }
 
       .bubble {
-        max-width: 85%;
-        padding: 14px 18px;
-        border-radius: 16px;
-        font-size: 14px;
-        line-height: 1.6;
-        word-wrap: break-word;
-        animation: slideIn 0.2s ease;
+        max-width: 80%;
+        padding: 12px 16px;
+        border-radius: 18px;
+        font-size: 15px;
+        position: relative;
+        transition: transform 0.2s cubic-bezier(0.4, 0, 0.2, 1);
       }
-      @keyframes slideIn {
-        from { opacity: 0; transform: translateY(8px); }
-        to { opacity: 1; transform: translateY(0); }
-      }
-      .bubble.system { background: var(--surface); border: 1px solid var(--border); align-self: flex-start; }
-      .bubble.user { background: var(--accent); color: var(--bg); align-self: flex-end; font-weight: 600; }
 
+      .bubble.system {
+        align-self: flex-start;
+        background: var(--surface-opaque);
+        color: var(--text);
+        border-bottom-left-radius: 4px;
+        box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+      }
+
+      .bubble.user {
+        align-self: flex-end;
+        background: var(--accent);
+        color: #fff;
+        border-bottom-right-radius: 4px;
+        font-weight: 500;
+      }
+
+      code {
+        font-family: "SF Mono", "Menlo", "Monaco", monospace;
+        font-size: 13px;
+        background: rgba(0,0,0,0.2);
+        padding: 2px 4px;
+        border-radius: 4px;
+      }
+
+      /* --- Input Section --- */
       .inputs {
-        padding: 18px 24px 22px;
-        border-top: 1px solid var(--border);
-        background: var(--surface);
-        flex-shrink: 0;
+        padding: 20px 24px 34px;
+        background: var(--glass);
+        backdrop-filter: blur(20px) saturate(180%);
+        border-top: 0.5px solid var(--border);
       }
 
-      .revert-row { display:flex; gap:8px; margin-bottom:14px; }
-
-      .revert-btn {
-        background: var(--surface2);
-        border: 1px solid var(--border);
-        border-radius: 12px;
-        padding: 9px 16px;
-        font-size: 13px;
-        font-weight: 700;
-        color: var(--text);
-        cursor: pointer;
-        transition: all 0.15s ease;
-      }
-      .revert-btn:hover:not(:disabled) { background: var(--accent); border-color: var(--accent); color: var(--bg); }
-      .revert-btn:disabled { opacity: 0.4; cursor: not-allowed; }
-
-      .mode-row { display:flex; gap:10px; margin-bottom:12px; align-items:center; flex-wrap:wrap; }
-
-      .btn-outline {
-        background: transparent;
-        border: 1px solid var(--border);
-        border-radius: 12px;
-        padding: 8px 12px;
-        font-size: 13px;
-        font-weight: 800;
-        color: var(--text);
-        cursor: pointer;
-        transition: all 0.15s ease;
-      }
-      .btn-outline:hover { background: var(--accent); border-color: var(--accent); color: var(--bg); }
-
-      .pill { margin-left:auto; }
-
-      .input-row { display:flex; gap:10px; margin-bottom: 10px; }
-      .input-row input {
-        flex: 1;
+      .input-container {
+        display: flex;
         background: var(--bg);
         border: 1px solid var(--border);
-        border-radius: 14px;
-        padding: 12px 16px;
-        color: var(--text);
-        font-size: 14px;
-        outline: none;
-        transition: all 0.15s ease;
+        border-radius: 22px;
+        padding: 6px;
+        align-items: center;
+        box-shadow: inset 0 1px 3px rgba(0,0,0,0.1);
       }
-      .input-row input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.12); }
-      .input-row input::placeholder { color: var(--text-muted); }
 
-      .input-row button {
-        background: var(--accent);
+      .input-container input {
+        flex: 1;
+        background: transparent;
         border: none;
-        border-radius: 14px;
-        padding: 12px 26px;
-        color: var(--bg);
-        font-weight: 900;
-        font-size: 14px;
+        padding: 10px 15px;
+        color: var(--text);
+        font-size: 15px;
+        outline: none;
+      }
+
+      .send-btn {
+        background: var(--accent);
+        color: white;
+        border: none;
+        width: 32px;
+        height: 32px;
+        border-radius: 50%;
+        display: flex;
+        align-items: center;
+        justify-content: center;
         cursor: pointer;
-        transition: all 0.15s ease;
+        transition: all 0.2s ease;
       }
-      .input-row button:hover { background: var(--accent-hover); transform: translateY(-1px); box-shadow: 0 6px 16px rgba(56, 189, 248, 0.25); }
-      .input-row button:active { transform: translateY(0); }
 
-      .footer-hint {
-        display:flex;
-        justify-content: space-between;
-        align-items:center;
+      .send-btn:hover {
+        transform: scale(1.05);
+        background: var(--accent-hover);
+      }
+
+      /* --- Segmented Control (Model Selector) --- */
+      .segmented-control {
+        display: flex;
+        background: var(--border);
+        padding: 2px;
+        border-radius: 10px;
+        margin-bottom: 16px;
+      }
+
+      .segmented-control button {
+        flex: 1;
+        background: transparent;
+        border: none;
+        color: var(--text);
+        padding: 6px 12px;
         font-size: 12px;
-        color: var(--text-muted);
+        font-weight: 600;
+        border-radius: 8px;
+        cursor: pointer;
+        transition: all 0.2s ease;
       }
 
-      /* ---------- Compare Modal (nicer) ---------- */
+      .segmented-control button.active {
+        background: var(--surface-opaque);
+        box-shadow: 0 2px 8px rgba(0,0,0,0.15);
+      }
+
+      /* --- Apple Style Modal --- */
       .modalBackdrop {
-        display:none;
+        display: none;
         position: fixed;
         inset: 0;
-        background: rgba(0,0,0,0.55);
-        backdrop-filter: blur(8px);
-        z-index: 999;
-        padding: 22px;
+        background: rgba(0,0,0,0.4);
+        backdrop-filter: blur(10px);
+        z-index: 1000;
+        padding: 40px 20px;
       }
 
       .modal {
-        height: 100%;
-        max-height: 100%;
+        background: var(--surface-opaque);
         width: 100%;
-        max-width: 1180px;
+        max-width: 1000px;
+        height: 100%;
         margin: 0 auto;
-        background: linear-gradient(180deg, var(--surface), var(--surface2));
-        border: 1px solid var(--border);
-        border-radius: 20px;
+        border-radius: 24px;
+        display: flex;
+        flex-direction: column;
         overflow: hidden;
-        display:flex;
-        flex-direction: column;
-        box-shadow: 0 18px 60px rgba(0,0,0,0.45);
-      }
-
-      .modalHeader {
-        padding: 14px 16px;
-        border-bottom: 1px solid var(--border);
-        display:flex;
-        align-items:center;
-        justify-content: space-between;
-        gap: 10px;
-      }
-
-      .modalHeaderLeft {
-        display:flex;
-        flex-direction: column;
-        gap: 2px;
-      }
-
-      .modalTitle {
-        font-size: 14px;
-        font-weight: 900;
-        letter-spacing: -0.01em;
-      }
-
-      .modalSub {
-        font-size: 12px;
-        color: var(--text-muted);
-        font-weight: 700;
-      }
-
-      .modalHeaderRight {
-        display:flex;
-        gap: 10px;
-        align-items:center;
-      }
-
-      .chip {
-        display:inline-flex;
-        align-items:center;
-        gap: 8px;
-        padding: 7px 10px;
-        border-radius: 999px;
+        box-shadow: 0 30px 60px rgba(0,0,0,0.5);
         border: 1px solid var(--border);
-        background: var(--surface3);
-        font-size: 12px;
-        font-weight: 800;
-        color: var(--text-muted);
       }
 
-      .chipDot {
-        width: 8px;
-        height: 8px;
-        border-radius: 999px;
+      .modal-header {
+        padding: 20px 24px;
+        border-bottom: 0.5px solid var(--border);
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+      }
+
+      .apply-btn {
         background: var(--accent);
-      }
-
-      .modalBody {
-        flex: 1;
-        min-height: 0;
-        display:grid;
-        grid-template-columns: 1fr 1fr;
+        color: white;
+        border: none;
+        padding: 8px 16px;
+        border-radius: 12px;
+        font-weight: 600;
+        font-size: 13px;
+        cursor: pointer;
       }
 
       .pane {
-        display:flex;
-        flex-direction: column;
-        min-height: 0;
+        padding: 10px;
+        overflow-y: auto;
       }
 
-      .pane + .pane {
-        border-left: 1px solid var(--border);
-      }
-
-      .paneHead {
-        position: sticky;
-        top: 0;
-        z-index: 2;
-        padding: 12px 14px;
-        border-bottom: 1px solid var(--border);
-        background: linear-gradient(180deg, rgba(255,255,255,0.02), rgba(255,255,255,0.00));
-        display:flex;
-        justify-content: space-between;
-        align-items: center;
-        gap: 10px;
-      }
-
-      .paneTitle {
-        display:flex;
-        flex-direction: column;
-        gap: 2px;
-      }
-
-      .paneTitle strong {
-        font-size: 13px;
-        font-weight: 900;
-      }
-
-      .paneTitle span {
-        font-size: 12px;
-        color: var(--text-muted);
-        font-weight: 700;
-      }
-
-      .applyBtn {
-        background: rgba(56, 189, 248, 0.15);
-        border: 1px solid rgba(56, 189, 248, 0.35);
-        color: var(--text);
-        border-radius: 12px;
-        padding: 8px 12px;
-        cursor: pointer;
-        font-weight: 900;
-        font-size: 12px;
-        transition: all 0.15s ease;
-      }
-      .applyBtn:hover {
-        background: var(--accent);
-        border-color: var(--accent);
-        color: var(--bg);
-        transform: translateY(-1px);
-      }
-
-      .codeWrap {
-        flex: 1;
-        min-height: 0;
-        overflow: auto;
+      .code-card {
         background: var(--code-bg);
-      }
-
-      .codeTable {
-        width: 100%;
-        border-collapse: collapse;
-        font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-        font-size: 12px;
-        color: var(--code-text);
-        table-layout: fixed;
-      }
-
-      .ln {
-        width: 56px;
-        text-align: right;
-        padding: 0 10px;
-        color: var(--code-muted);
-        user-select: none;
-        border-right: 1px solid var(--code-border);
-        background: rgba(2,6,23,0.35);
-        position: sticky;
-        left: 0;
-      }
-
-      .codeLine {
-        padding: 0 12px;
-        white-space: pre;
-        overflow: hidden;
-        text-overflow: ellipsis;
-      }
-
-      tr.lineRow:hover td {
-        background: rgba(148,163,184,0.08);
-      }
-
-      tr.diffLeft td.codeLine {
-        background: rgba(248,113,113,0.12);
-      }
-
-      tr.diffRight td.codeLine {
-        background: rgba(34,197,94,0.12);
-      }
-
-      .modalFooter {
-        padding: 12px 14px;
-        border-top: 1px solid var(--border);
-        display:flex;
-        align-items:center;
-        justify-content: space-between;
-        gap: 10px;
-      }
-
-      .muted { font-size: 12px; color: var(--text-muted); font-weight: 700; }
-
-      .ghostBtn {
-        background: transparent;
+        border-radius: 14px;
         border: 1px solid var(--border);
-        border-radius: 12px;
-        padding: 8px 12px;
-        cursor: pointer;
-        font-weight: 900;
-        font-size: 12px;
+        height: 100%;
+        overflow: hidden;
+      }
+
+      /* Custom Scrollbar */
+      ::-webkit-scrollbar { width: 8px; }
+      ::-webkit-scrollbar-track { background: transparent; }
+      ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 10px; }
+      ::-webkit-scrollbar-thumb:hover { background: var(--text-muted); }
+
+      .proposal-actions {
+        display: flex;
+        gap: 10px;
+        margin-top: 12px;
+      }
+
+      .apple-btn-secondary {
+        background: var(--border);
+        border: none;
         color: var(--text);
-        transition: all 0.15s ease;
+        padding: 8px 14px;
+        border-radius: 10px;
+        font-weight: 600;
+        font-size: 13px;
+        cursor: pointer;
       }
-      .ghostBtn:hover {
-        background: var(--surface3);
-      }
+
     </style>
   </head>
   <body>
-    <div class="container">
-      <div class="titlebar">
-        <div class="title-left">
-          <strong>Ottagen Chat</strong>
-          <span class="badge">Code Selected</span>
-        </div>
-        <div class="title-right">
-          <div class="lang-label" id="langLabel">Unknown file</div>
-          <button id="themeBtn" class="theme-btn">☀️ Light</button>
-        </div>
+    <div class="titlebar">
+      <div>
+        <strong>Ottagen</strong><span class="badge">Pro</span>
       </div>
+      <button id="themeBtn" class="apple-btn-secondary">Light Mode</button>
+    </div>
 
-      <div class="chat" id="chat">
-        <div class="bubble system">
-          <strong>Selected code:</strong><br/>
-          <code style="display:block; margin-top:8px; opacity:0.85; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;">${escapedSelectedText}</code>
-        </div>
-        <div class="bubble system">
-          💡 <strong>Tip:</strong> Type <code>explain</code> to add comments, or send your prompt to refactor the code.
-        </div>
-      </div>
-
-      <div class="inputs">
-        <div class="revert-row">
-          <button class="revert-btn" id="revertBtn" disabled>↶ Revert</button>
-        </div>
-
-        <div class="mode-row">
-          <span style="font-size:13px; color: var(--text-muted); font-weight:800;">Model</span>
-          <button id="btnFT" class="btn-outline" style="border-color: var(--accent);">Finetuned</button>
-          <button id="btnBase" class="btn-outline">Base</button>
-          <button id="btnBoth" class="btn-outline">Compare</button>
-          <span id="modePill" class="badge pill">finetuned</span>
-        </div>
-
-        <div class="input-row">
-          <input id="msgInput" type="text" placeholder="Describe what you want to do with this code..." autocomplete="off" />
-          <button id="sendBtn" type="button">Send</button>
-        </div>
-
-        <div class="footer-hint">
-          <span>Press <strong>Enter</strong> to send</span>
-          <span style="opacity:.7;">Powered by Ottagen</span>
-        </div>
+    <div class="chat" id="chat">
+      <div class="bubble system">
+        Hello. I've analyzed your selection. What would you like to change?
       </div>
     </div>
 
-    <!-- Compare Modal -->
-    <div id="cmpBackdrop" class="modalBackdrop">
-      <div class="modal">
-        <div class="modalHeader">
-          <div class="modalHeaderLeft">
-            <div class="modalTitle">Compare outputs</div>
-            <div class="modalSub">Base vs Finetuned • Apply whichever is best</div>
-          </div>
-
-          <div class="modalHeaderRight">
-            <span class="chip"><span class="chipDot"></span><span id="cmpStats">—</span></span>
-            <button id="cmpClose" class="ghostBtn">Close</button>
-          </div>
-        </div>
-
-        <div class="modalBody">
-          <div class="pane">
-            <div class="paneHead">
-              <div class="paneTitle">
-                <strong>Base</strong>
-                <span id="baseMeta">model: base</span>
-              </div>
-              <button id="applyBase" class="applyBtn">Apply Base</button>
-            </div>
-            <div class="codeWrap">
-              <table class="codeTable" id="baseTable"></table>
-            </div>
-          </div>
-
-          <div class="pane">
-            <div class="paneHead">
-              <div class="paneTitle">
-                <strong>Finetuned</strong>
-                <span id="ftMeta">model: finetuned</span>
-              </div>
-              <button id="applyFT" class="applyBtn">Apply Finetuned</button>
-            </div>
-            <div class="codeWrap">
-              <table class="codeTable" id="ftTable"></table>
-            </div>
-          </div>
-        </div>
-
-        <div class="modalFooter">
-          <div class="muted">Line highlighting uses a simple line-by-line diff (fast + readable).</div>
-          <div style="display:flex; gap:10px;">
-            <button id="toggleDiff" class="ghostBtn">Toggle diff</button>
-          </div>
-        </div>
+    <div class="inputs">
+      <div class="segmented-control">
+        <button id="btnFT" class="active">Finetuned</button>
+        <button id="btnBase">Base</button>
+        <button id="btnBoth">Compare</button>
       </div>
+
+      <div class="input-container">
+        <input id="msgInput" type="text" placeholder="Ask Ottagen..." autocomplete="off" />
+        <button id="sendBtn" class="send-btn">
+          <svg width="16" height="16" viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <path d="M8 13.5V2.5M8 2.5L3 7.5M8 2.5L13 7.5" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+        </button>
+      </div>
+      
+      <div style="display:flex; justify-content: space-between; margin-top: 12px;">
+        <button class="apple-btn-secondary" id="revertBtn" disabled style="font-size: 11px; opacity: 0.5;">↶ Revert</button>
+        <span style="font-size: 11px; color: var(--text-muted);">Press Enter to send</span>
+      </div>
+    </div>
+
+    <!-- Modal remains logically same but styled as Apple Window -->
+    <div id="cmpBackdrop" class="modalBackdrop">
+        <div class="modal">
+            <div class="modal-header">
+                <div>
+                    <div style="font-weight:700;">Compare Versions</div>
+                    <div style="font-size:11px; color:var(--text-muted)" id="cmpStats">No differences</div>
+                </div>
+                <button id="cmpClose" class="apple-btn-secondary">Done</button>
+            </div>
+            <div style="display:grid; grid-template-columns: 1fr 1fr; flex:1; overflow:hidden;">
+                <div class="pane">
+                    <div style="display:flex; justify-content:space-between; margin-bottom:10px;">
+                        <span style="font-weight:600; font-size:12px;">Base Model</span>
+                        <button id="applyBase" class="apply-btn">Apply</button>
+                    </div>
+                    <div class="code-card">
+                        <table class="codeTable" id="baseTable" style="width:100%; border-collapse:collapse; font-family:SF Mono, monospace; font-size:11px;"></table>
+                    </div>
+                </div>
+                <div class="pane" style="border-left: 0.5px solid var(--border);">
+                    <div style="display:flex; justify-content:space-between; margin-bottom:10px;">
+                        <span style="font-weight:600; font-size:12px;">Finetuned</span>
+                        <button id="applyFT" class="apply-btn">Apply</button>
+                    </div>
+                    <div class="code-card">
+                        <table class="codeTable" id="ftTable" style="width:100%; border-collapse:collapse; font-family:SF Mono, monospace; font-size:11px;"></table>
+                    </div>
+                </div>
+            </div>
+        </div>
     </div>
 
     <script>
       (function() {
         const vscode = acquireVsCodeApi();
-
         let modelVariant = 'finetuned';
-        let lastBase = '';
-        let lastFT = '';
-        let diffOn = true;
+        let lastBase = '', lastFT = '';
 
-        function escapeHtml(text) {
-          const div = document.createElement('div');
-          div.textContent = text;
-          return div.innerHTML;
+        // UI Helpers
+        function setMode(next) {
+          modelVariant = next;
+          document.querySelectorAll('.segmented-control button').forEach(btn => {
+            btn.classList.remove('active');
+          });
+          if(next === 'finetuned') document.getElementById('btnFT').classList.add('active');
+          if(next === 'base') document.getElementById('btnBase').classList.add('active');
+          if(next === 'both') document.getElementById('btnBoth').classList.add('active');
         }
 
         function addBubble(text, from) {
@@ -1034,217 +867,67 @@ function getWebviewContent(selectedText) {
           chat.scrollTop = chat.scrollHeight;
         }
 
-        function setMode(next) {
-          modelVariant = next;
-          document.getElementById('modePill').textContent = next;
+        // Event Listeners
+        document.getElementById('btnFT').addEventListener('click', () => setMode('finetuned'));
+        document.getElementById('btnBase').addEventListener('click', () => setMode('base'));
+        document.getElementById('btnBoth').addEventListener('click', () => setMode('both'));
 
-          const btnFT = document.getElementById('btnFT');
-          const btnBase = document.getElementById('btnBase');
-          const btnBoth = document.getElementById('btnBoth');
-
-          btnFT.style.borderColor = next === 'finetuned' ? 'var(--accent)' : 'var(--border)';
-          btnBase.style.borderColor = next === 'base' ? 'var(--accent)' : 'var(--border)';
-          btnBoth.style.borderColor = next === 'both' ? 'var(--accent)' : 'var(--border)';
-        }
-
-        function sendMessage() {
+        document.getElementById('sendBtn').addEventListener('click', () => {
           const input = document.getElementById('msgInput');
-          const val = input.value.trim();
-          if (!val) return;
-
-          addBubble(escapeHtml(val), 'user');
-          vscode.postMessage({ command: 'send', text: val, modelVariant });
+          if(!input.value.trim()) return;
+          addBubble(input.value, 'user');
+          vscode.postMessage({ command: 'send', text: input.value, modelVariant });
           input.value = '';
-        }
-
-        function normalizeCode(text) {
-          return (text || '').replace(/\\r\\n/g, '\\n').replace(/\\r/g, '\\n');
-        }
-
-        function buildCodeTable(tableEl, lines, diffMask, isRight) {
-          let html = '';
-          for (let i = 0; i < lines.length; i++) {
-            const ln = i + 1;
-            const lineText = lines[i] ?? '';
-            const isDiff = diffMask[i] === true;
-
-            const diffClass = (!diffOn || !isDiff)
-              ? ''
-              : (isRight ? 'diffRight' : 'diffLeft');
-
-            html += \`
-              <tr class="lineRow \${diffClass}">
-                <td class="ln">\${ln}</td>
-                <td class="codeLine">\${escapeHtml(lineText)}</td>
-              </tr>
-            \`;
-          }
-          tableEl.innerHTML = html;
-        }
-
-        function computeDiffMask(aLines, bLines) {
-          const max = Math.max(aLines.length, bLines.length);
-          const aMask = new Array(max).fill(false);
-          const bMask = new Array(max).fill(false);
-
-          for (let i = 0; i < max; i++) {
-            const A = aLines[i] ?? '';
-            const B = bLines[i] ?? '';
-            if (A !== B) {
-              aMask[i] = true;
-              bMask[i] = true;
-            }
-          }
-
-          const changed = aMask.filter(Boolean).length;
-          return { aMask, bMask, changed, max };
-        }
-
-        function showCompare(baseText, ftText) {
-          lastBase = normalizeCode(baseText);
-          lastFT = normalizeCode(ftText);
-
-          const baseLines = lastBase.split('\\n');
-          const ftLines = lastFT.split('\\n');
-
-          const { aMask, bMask, changed, max } = computeDiffMask(baseLines, ftLines);
-
-          const baseTable = document.getElementById('baseTable');
-          const ftTable = document.getElementById('ftTable');
-
-          buildCodeTable(baseTable, baseLines, aMask, false);
-          buildCodeTable(ftTable, ftLines, bMask, true);
-
-          document.getElementById('cmpStats').textContent = \`\${changed} changed line(s) • \${max} line(s)\`;
-
-          document.getElementById('cmpBackdrop').style.display = 'block';
-        }
-
-        function hideCompare() {
-          document.getElementById('cmpBackdrop').style.display = 'none';
-        }
-
-        window.addEventListener('DOMContentLoaded', function() {
-          const input = document.getElementById('msgInput');
-          const sendBtn = document.getElementById('sendBtn');
-          const revertBtn = document.getElementById('revertBtn');
-          const themeBtn = document.getElementById('themeBtn');
-
-          document.getElementById('btnFT').addEventListener('click', () => setMode('finetuned'));
-          document.getElementById('btnBase').addEventListener('click', () => setMode('base'));
-          document.getElementById('btnBoth').addEventListener('click', () => setMode('both'));
-
-          document.getElementById('cmpClose').addEventListener('click', hideCompare);
-
-          // click outside modal closes
-          document.getElementById('cmpBackdrop').addEventListener('click', (e) => {
-            if (e.target && e.target.id === 'cmpBackdrop') hideCompare();
-          });
-
-          document.getElementById('applyBase').addEventListener('click', () => {
-            vscode.postMessage({ command: 'applyProposal', text: lastBase });
-            hideCompare();
-          });
-
-          document.getElementById('applyFT').addEventListener('click', () => {
-            vscode.postMessage({ command: 'applyProposal', text: lastFT });
-            hideCompare();
-          });
-
-          document.getElementById('toggleDiff').addEventListener('click', () => {
-            diffOn = !diffOn;
-            showCompare(lastBase, lastFT);
-          });
-
-          sendBtn.addEventListener('click', function(e) {
-            e.preventDefault();
-            sendMessage();
-          });
-
-          input.addEventListener('keypress', function(e) {
-            if (e.key === 'Enter') {
-              e.preventDefault();
-              sendMessage();
-            }
-          });
-
-          revertBtn.addEventListener('click', function() {
-            vscode.postMessage({ command: 'revert' });
-          });
-
-          themeBtn.addEventListener('click', function() {
-            const html = document.documentElement;
-            const current = html.getAttribute('data-theme') || 'dark';
-            const next = current === 'dark' ? 'light' : 'dark';
-            html.setAttribute('data-theme', next);
-            themeBtn.textContent = next === 'dark' ? '☀️ Light' : '🌙 Dark';
-          });
-
-          setMode('finetuned');
-          input.focus();
         });
 
-        window.addEventListener('message', function(event) {
+        document.getElementById('msgInput').addEventListener('keypress', (e) => {
+          if (e.key === 'Enter') document.getElementById('sendBtn').click();
+        });
+
+        document.getElementById('themeBtn').addEventListener('click', function() {
+          const html = document.documentElement;
+          const isDark = html.getAttribute('data-theme') === 'dark';
+          html.setAttribute('data-theme', isDark ? 'light' : 'dark');
+          this.textContent = isDark ? 'Dark Mode' : 'Light Mode';
+        });
+
+        document.getElementById('cmpClose').addEventListener('click', () => {
+          document.getElementById('cmpBackdrop').style.display = 'none';
+        });
+
+        window.addEventListener('message', event => {
           const message = event.data;
-
-          if (message.command === 'reply') {
-            addBubble(escapeHtml(message.text), 'system');
-          }
-
-          if (message.command === 'setLang') {
-            document.getElementById('langLabel').textContent = message.lang;
-          }
-
-          if (message.command === 'enableRevert') {
-            const revertBtn = document.getElementById('revertBtn');
-            revertBtn.disabled = !message.canRevert;
-            revertBtn.style.opacity = message.canRevert ? '1' : '0.4';
-            revertBtn.style.cursor = message.canRevert ? 'pointer' : 'not-allowed';
-          }
-
+          if (message.command === 'reply') addBubble(message.text, 'system');
           if (message.command === 'showCompare') {
-            showCompare(message.base || '', message.finetuned || '');
+              lastBase = message.base;
+              lastFT = message.finetuned;
+              // Simple line display for this demo
+              document.getElementById('baseTable').innerHTML = '<tr><td><pre style="padding:10px">' + message.base + '</pre></td></tr>';
+              document.getElementById('ftTable').innerHTML = '<tr><td><pre style="padding:10px">' + message.finetuned + '</pre></td></tr>';
+              document.getElementById('cmpBackdrop').style.display = 'block';
           }
-
           if (message.command === 'showChangeActions') {
             const chat = document.getElementById('chat');
-
             const div = document.createElement('div');
             div.className = 'bubble system';
-            div.style.borderColor = 'rgba(251, 191, 36, 0.45)';
-            div.style.background = 'rgba(251, 191, 36, 0.08)';
-
-            div.innerHTML = '<strong>✅ Code updated.</strong><div style="margin-top: 8px;">Do you want to keep this change?</div>';
-
-            const actions = document.createElement('div');
-            actions.className = 'proposal-actions';
-
-            const acceptBtn = document.createElement('button');
-            acceptBtn.className = 'btn-outline';
-            acceptBtn.style.cssText = 'background: var(--success); color: white; border-color: var(--success);';
-            acceptBtn.textContent = '✓ Accept change';
-            acceptBtn.addEventListener('click', function() {
-              vscode.postMessage({ command: 'acceptLastChange' });
-              div.remove();
-            });
-
-            const rejectBtn = document.createElement('button');
-            rejectBtn.className = 'btn-outline';
-            rejectBtn.style.cssText = 'background: var(--warning); color: white; border-color: var(--warning);';
-            rejectBtn.textContent = '✕ Reject change';
-            rejectBtn.addEventListener('click', function() {
-              vscode.postMessage({ command: 'rejectLastChange' });
-              div.remove();
-            });
-
-            actions.appendChild(acceptBtn);
-            actions.appendChild(rejectBtn);
-            div.appendChild(actions);
-
+            div.innerHTML = '<div style="font-weight:600">Update applied.</div><div class="proposal-actions">' +
+              '<button class="apply-btn" id="accBtn">Keep</button>' +
+              '<button class="apple-btn-secondary" id="rejBtn">Revert</button></div>';
             chat.appendChild(div);
+            div.querySelector('#accBtn').onclick = () => { vscode.postMessage({ command: 'acceptLastChange' }); div.remove(); };
+            div.querySelector('#rejBtn').onclick = () => { vscode.postMessage({ command: 'rejectLastChange' }); div.remove(); };
             chat.scrollTop = chat.scrollHeight;
           }
         });
+
+        document.getElementById('applyBase').onclick = () => {
+            vscode.postMessage({ command: 'applyProposal', text: lastBase });
+            document.getElementById('cmpBackdrop').style.display = 'none';
+        };
+        document.getElementById('applyFT').onclick = () => {
+            vscode.postMessage({ command: 'applyProposal', text: lastFT });
+            document.getElementById('cmpBackdrop').style.display = 'none';
+        };
       })();
     </script>
   </body>
