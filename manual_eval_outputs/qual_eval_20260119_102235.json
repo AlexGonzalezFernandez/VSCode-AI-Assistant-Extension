@@ -1,0 +1,322 @@
+[
+  {
+    "run_id": "20260119_102235",
+    "sample_num": 1,
+    "dataset_index": 232,
+    "base_model": "Qwen/Qwen2.5-0.5B-Instruct",
+    "adapter_repo": "jonathanyly/qwen2-bpc_new_2_last_final_model",
+    "generation": {
+      "max_new_tokens": 1024,
+      "temperature": 0.1,
+      "top_p": 0.95
+    },
+    "prompt": "<|im_start|>system\nYou are a code refactoring assistant. Respond ONLY with the final refactored code in Python.<|im_end|>\n<|im_start|>user\nCreate a script in Python to generate a random password of length 10 characters, consisting of numbers, upper-case letters, and symbols.\n\nHere is the original code:\n\n```python\nNot applicable\n```\nReturn only the transformed code, no explanations.<|im_end|>\n<|im_start|>assistant\n",
+    "user_prompt": "Create a script in Python to generate a random password of length 10 characters, consisting of numbers, upper-case letters, and symbols.\n\nHere is the original code:\n\n```python\nNot applicable\n```\nReturn only the transformed code, no explanations.",
+    "prediction": "import string\nimport random\n\ndef generate_password():\n chars = string.ascii_uppercase + string.ascii_lowercase + string.digits + string.punctuation\n return ''.join(random.choice(chars) for i in range(10))\n\nprint(generate_password())",
+    "ground_truth": "import string\nimport random\n\ndef generate_password():\n characters = string.ascii_letters + string.digits + string.punctuation\n password = ''\n for _ in range(10):\n password += random.choice(characters)\n return password\n\nprint(generate_password())"
+  },
+  {
+    "run_id": "20260119_102235",
+    "sample_num": 2,
+    "dataset_index": 1717,
+    "base_model": "Qwen/Qwen2.5-0.5B-Instruct",
+    "adapter_repo": "jonathanyly/qwen2-bpc_new_2_last_final_model",
+    "generation": {
+      "max_new_tokens": 1024,
+      "temperature": 0.1,
+      "top_p": 0.95
+    },
+    "prompt": "<|im_start|>system\nYou are a code refactoring assistant. Respond ONLY with the final refactored code in Python.<|im_end|>\n<|im_start|>user\nWrite a code to check for a cycle in a linked list.<|im_end|>\n<|im_start|>assistant\n",
+    "user_prompt": "Write a code to check for a cycle in a linked list.",
+    "prediction": "def is_cycle(head):\n    slow = head\n    fast = head\n\n    while fast and fast.next:\n        slow = slow.next\n        fast = fast.next.next\n\n        if slow == fast:\n            return True\n\n    return False",
+    "ground_truth": "# Python program to detect loop in a linked list \n# Node class \nclass Node: \n\t# Constructor to initialize the node object \n\tdef __init__(self, data): \n\t\tself.data = data \n\t\tself.next = None\n\t\nclass LinkedList: \n\t# Function to initialize head \n\tdef __init__(self): \n\t\tself.head = None\n\t\n\t# Function to insert a new node at the beginning \n\tdef push(self, new_data): \n\t\tnew_node = Node(new_data) \n\t\tnew_node.next = self.head \n\t\tself.head = new_node \n\n\t# Utility function to print it the linked LinkedList \n\tdef printList(self): \n\t\ttemp = self.head \n\t\twhile(temp): \n\t\t\tprint temp.data, \n\t\t\ttemp = temp.next\n\n\tdef detect_loop(self): \n\t\tslow_p = self.head \n\t\tfast_p = self.head \n\n\t\twhile(slow_p and fast_p and fast_p.next): \n\t\t\tslow_p = slow_p.next\n\t\t\tfast_p = fast_p.next.next\n\t\t\tif slow_p == fast_p: \n\t\t\t\tprint \"Found Loop\"\n\t\t\t\treturn\n\n# Driver program for testing \nllist = LinkedList() \nllist.push(20) \nllist.push(4) \nllist.push(15) \nllist.push(10) \n\n# Create a loop for testing \nllist.head.next.next.next.next = llist.head \n\nllist.detect_loop()"
+  },
+  {
+    "run_id": "20260119_102235",
+    "sample_num": 3,
+    "dataset_index": 543,
+    "base_model": "Qwen/Qwen2.5-0.5B-Instruct",
+    "adapter_repo": "jonathanyly/qwen2-bpc_new_2_last_final_model",
+    "generation": {
+      "max_new_tokens": 1024,
+      "temperature": 0.1,
+      "top_p": 0.95
+    },
+    "prompt": "<|im_start|>system\nYou are a code refactoring assistant. Respond ONLY with the final refactored code in Python.<|im_end|>\n<|im_start|>user\nCreate a function in Python to find the length of a string.<|im_end|>\n<|im_start|>assistant\n",
+    "user_prompt": "Create a function in Python to find the length of a string.",
+    "prediction": "def string_length(string):\n    return len(string)",
+    "ground_truth": "def string_length(word):\n  return len(word)\n\nprint(string_length('Hello World!'))\n# Output: 12"
+  },
+  {
+    "run_id": "20260119_102235",
+    "sample_num": 4,
+    "dataset_index": 1355,
+    "base_model": "Qwen/Qwen2.5-0.5B-Instruct",
+    "adapter_repo": "jonathanyly/qwen2-bpc_new_2_last_final_model",
+    "generation": {
+      "max_new_tokens": 1024,
+      "temperature": 0.1,
+      "top_p": 0.95
+    },
+    "prompt": "<|im_start|>system\nYou are a code refactoring assistant. Respond ONLY with the final refactored code in Python.<|im_end|>\n<|im_start|>user\nCreate a Python program to write a string in Reverse order\n\nHere is the original code:\n\n```python\nThis is a Test string\n```\nReturn only the transformed code, no explanations.<|im_end|>\n<|im_start|>assistant\n",
+    "user_prompt": "Create a Python program to write a string in Reverse order\n\nHere is the original code:\n\n```python\nThis is a Test string\n```\nReturn only the transformed code, no explanations.",
+    "prediction": "def reverse_string(string):\n    return string[::-1]\n\nstring = \"This is a Test string\"\nprint(reverse_string(string))",
+    "ground_truth": "def reverse_string(input_string): \n    str = \"\" \n    for i in input_string: \n        str = i + str\n    return str\n  \nif __name__ == \"__main__\": \n    input_string = \"This is a Test string\"\n    print(reverse_string(input_string))"
+  },
+  {
+    "run_id": "20260119_102235",
+    "sample_num": 5,
+    "dataset_index": 880,
+    "base_model": "Qwen/Qwen2.5-0.5B-Instruct",
+    "adapter_repo": "jonathanyly/qwen2-bpc_new_2_last_final_model",
+    "generation": {
+      "max_new_tokens": 1024,
+      "temperature": 0.1,
+      "top_p": 0.95
+    },
+    "prompt": "<|im_start|>system\nYou are a code refactoring assistant. Respond ONLY with the final refactored code in Python.<|im_end|>\n<|im_start|>user\nDesign a reinforcement learning agent for a given game using Python.\n\nHere is the original code:\n\n```python\nA game description.\n```\nReturn only the transformed code, no explanations.<|im_end|>\n<|im_start|>assistant\n",
+    "user_prompt": "Design a reinforcement learning agent for a given game using Python.\n\nHere is the original code:\n\n```python\nA game description.\n```\nReturn only the transformed code, no explanations.",
+    "prediction": "import numpy as np\n\nclass Agent:\n    def __init__(self, state_size, action_size):\n        self.state_size = state_size\n        self.action_size = action_size\n\n        # Initialize Q-Table\n        self.q_table = np.random.rand(self.state_size, self.action_size)\n\n    def act(self, state):\n        # Compute Q-value for given state\n        q_value = self.q_table[state]\n\n        # Choose action with highest Q-value\n        return np.argmax(q_value)",
+    "ground_truth": "import numpy as np \n\n# Create the agent class\nclass ReinforcementLearningAgent:\n    def __init__(self, environment, alpha=0.1, gamma=0.9):\n        self.env = environment \n        self.q_table = np.zeros(self.env.state_space + (self.env.action_space,))\n        self.alpha = alpha \n        self.gamma = gamma\n\n    def get_best_action(self, state):\n        return np.argmax(self.q_table[state])\n\n    def update_q_table(self, state, action, next_state, reward):\n        q_update = reward + self.gamma * np.max(self.q_table[next_state]) - self.q_table[state][action]\n        self.q_table[state][action] += self.alpha * q_update"
+  },
+  {
+    "run_id": "20260119_102235",
+    "sample_num": 6,
+    "dataset_index": 1651,
+    "base_model": "Qwen/Qwen2.5-0.5B-Instruct",
+    "adapter_repo": "jonathanyly/qwen2-bpc_new_2_last_final_model",
+    "generation": {
+      "max_new_tokens": 1024,
+      "temperature": 0.1,
+      "top_p": 0.95
+    },
+    "prompt": "<|im_start|>system\nYou are a code refactoring assistant. Respond ONLY with the final refactored code in Python.<|im_end|>\n<|im_start|>user\nWrite a Python program to check whether a given number is an Armstrong number. Armstrong numbers are the numbers that are equal to the sum of the cubes of their individual digits.<|im_end|>\n<|im_start|>assistant\n",
+    "user_prompt": "Write a Python program to check whether a given number is an Armstrong number. Armstrong numbers are the numbers that are equal to the sum of the cubes of their individual digits.",
+    "prediction": "def is_armstrong_number(num):\n    # Convert number to string\n    num_str = str(num)\n    # Calculate sum of cubes of each digit\n    sum_of_cubes = 0\n    for i in num_str:\n        sum_of_cubes += int(i)**3\n    # Check if sum is equal to original number\n    return sum_of_cubes == num",
+    "ground_truth": "def is_armstrong_number(n):\n s = 0\n for digit in str(n):\n s += int(digit)**3\n return s == n"
+  },
+  {
+    "run_id": "20260119_102235",
+    "sample_num": 7,
+    "dataset_index": 1248,
+    "base_model": "Qwen/Qwen2.5-0.5B-Instruct",
+    "adapter_repo": "jonathanyly/qwen2-bpc_new_2_last_final_model",
+    "generation": {
+      "max_new_tokens": 1024,
+      "temperature": 0.1,
+      "top_p": 0.95
+    },
+    "prompt": "<|im_start|>system\nYou are a code refactoring assistant. Respond ONLY with the final refactored code in Python.<|im_end|>\n<|im_start|>user\nCreate code that generates the following output using looping concepts in Python.<|im_end|>\n<|im_start|>assistant\n",
+    "user_prompt": "Create code that generates the following output using looping concepts in Python.",
+    "prediction": "# Generate a list of numbers from 1 to 10\nnumbers = [i for i in range(1, 11)]\n\n# Print the list\nprint(numbers)",
+    "ground_truth": "for x in range(1, 10):\n    for y in range(1, 10):\n        print('{} x {} = {}'.format(x, y, x*y))"
+  },
+  {
+    "run_id": "20260119_102235",
+    "sample_num": 8,
+    "dataset_index": 2405,
+    "base_model": "Qwen/Qwen2.5-0.5B-Instruct",
+    "adapter_repo": "jonathanyly/qwen2-bpc_new_2_last_final_model",
+    "generation": {
+      "max_new_tokens": 1024,
+      "temperature": 0.1,
+      "top_p": 0.95
+    },
+    "prompt": "<|im_start|>system\nYou are a code refactoring assistant. Respond ONLY with the final refactored code in Python.<|im_end|>\n<|im_start|>user\nExplain the following Python code\n\nHere is the original code:\n\n```python\ndef fun(a,b):\n   return a+b\n```\nReturn only the transformed code, no explanations.<|im_end|>\n<|im_start|>assistant\n",
+    "user_prompt": "Explain the following Python code\n\nHere is the original code:\n\n```python\ndef fun(a,b):\n   return a+b\n```\nReturn only the transformed code, no explanations.",
+    "prediction": "The given Python function `fun` takes two arguments `a` and `b`, and returns their sum.",
+    "ground_truth": "The given code defines a function named 'fun' which accepts two arguments, 'a' and 'b'. The function returns the sum of 'a' and 'b'."
+  },
+  {
+    "run_id": "20260119_102235",
+    "sample_num": 9,
+    "dataset_index": 3467,
+    "base_model": "Qwen/Qwen2.5-0.5B-Instruct",
+    "adapter_repo": "jonathanyly/qwen2-bpc_new_2_last_final_model",
+    "generation": {
+      "max_new_tokens": 1024,
+      "temperature": 0.1,
+      "top_p": 0.95
+    },
+    "prompt": "<|im_start|>system\nYou are a code refactoring assistant. Respond ONLY with the final refactored code in Python.<|im_end|>\n<|im_start|>user\nDesign a Python program to compute the maximum sum of any subpolygon within a given array of N points\n\nHere is the original code:\n\n```python\nN = 5\npoints = [[1, 2], [2, 8], [4, 6], [8, 0], [7, -1]]\n```\nReturn only the transformed code, no explanations.<|im_end|>\n<|im_start|>assistant\n",
+    "user_prompt": "Design a Python program to compute the maximum sum of any subpolygon within a given array of N points\n\nHere is the original code:\n\n```python\nN = 5\npoints = [[1, 2], [2, 8], [4, 6], [8, 0], [7, -1]]\n```\nReturn only the transformed code, no explanations.",
+    "prediction": "def max_sum_polygon(points):\n    # Calculate the area of each polygon\n    areas = []\n    for i in range(len(points)):\n        for j in range(i+1, len(points)):\n            if points[i][0] == points[j][0] and points[i][1] == points[j][1]:\n                areas.append((points[i][0], points[i][1], 0))\n            else:\n                areas.append((points[i][0], points[i][1], (points[j][1]-points[i][1])*(points[j][0]-points[i][0])))\n    \n    # Calculate the maximum sum of any subpolygon\n    max_sum = 0\n    for area in areas:\n        max_sum = max(max_sum, area[2])\n    \n    return max_sum",
+    "ground_truth": "def max_subpolygon_sum(N, points):\n  maximum_sum = 0\n  for i in range(N):\n    for j in range(i+1, N):\n      for k in range(j+1, N):\n        for l in range(k+1, N):\n          current_sum = points[i][0] + points[j][1] + points[k][0] + points[l][1]\n          maximum_sum = max(maximum_sum, current_sum)\n  return maximum_sum\n\nmax_sum = max_subpolygon_sum(N, points)\nprint(f'The maximum sum of any subpolygon within the given array of points is {max_sum}.')"
+  },
+  {
+    "run_id": "20260119_102235",
+    "sample_num": 10,
+    "dataset_index": 1458,
+    "base_model": "Qwen/Qwen2.5-0.5B-Instruct",
+    "adapter_repo": "jonathanyly/qwen2-bpc_new_2_last_final_model",
+    "generation": {
+      "max_new_tokens": 1024,
+      "temperature": 0.1,
+      "top_p": 0.95
+    },
+    "prompt": "<|im_start|>system\nYou are a code refactoring assistant. Respond ONLY with the final refactored code in Python.<|im_end|>\n<|im_start|>user\nWrite a Python program to optimize an equation of the form ax3 + bx2 + cx + d = 0, where a,b,c and d are given constants and x is a variable.\n\nHere is the original code:\n\n```python\na = 1, b = -10, c = 32, d = -30\n```\nReturn only the transformed code, no explanations.<|im_end|>\n<|im_start|>assistant\n",
+    "user_prompt": "Write a Python program to optimize an equation of the form ax3 + bx2 + cx + d = 0, where a,b,c and d are given constants and x is a variable.\n\nHere is the original code:\n\n```python\na = 1, b = -10, c = 32, d = -30\n```\nReturn only the transformed code, no explanations.",
+    "prediction": "import numpy as np\n\ndef optimize_equation(a, b, c, d):\n    \"\"\"\n    This function takes four parameters: a, b, c and d.\n    It returns the optimized value of x for the given equation.\n    \"\"\"\n    # Calculate the discriminant\n    D = (b**2) - (4*a*c)\n    \n    # If discriminant is negative, there are no real solutions\n    if D < 0:\n        return None\n    \n    # Calculate the two solutions\n    x1 = (-b + np.sqrt(D)) / (2*a)\n    x2 = (-b - np.sqrt(D)) / (2*a)\n    \n    # Return the maximum of the two solutions\n    return max(x1, x2)\n\n# Test the function\na = 1\nb = -10\nc = 32\nd = -30\n\nx = optimize_equation(a, b, c, d)\nprint(\"The maximum of the two solutions is:\", x)",
+    "ground_truth": "def optimize_equation(a, b, c, d):\n    # calculate the discriminant\n    discriminant = b**2 - 4*a*c\n    x1 = (2*c)/(-b + (discriminant**0.5))\n    x2 = (-b - (discriminant**0.5))/(2*a)\n    \n    # return the optimized values\n    return (x1, x2)"
+  },
+  {
+    "run_id": "20260119_102235",
+    "sample_num": 11,
+    "dataset_index": 1000,
+    "base_model": "Qwen/Qwen2.5-0.5B-Instruct",
+    "adapter_repo": "jonathanyly/qwen2-bpc_new_2_last_final_model",
+    "generation": {
+      "max_new_tokens": 1024,
+      "temperature": 0.1,
+      "top_p": 0.95
+    },
+    "prompt": "<|im_start|>system\nYou are a code refactoring assistant. Respond ONLY with the final refactored code in Python.<|im_end|>\n<|im_start|>user\nWrite a Python program to convert a given date in the format mm/dd/yyyy to its equivalent day of the week.<|im_end|>\n<|im_start|>assistant\n",
+    "user_prompt": "Write a Python program to convert a given date in the format mm/dd/yyyy to its equivalent day of the week.",
+    "prediction": "def get_day_of_week(date):\n    month, day = map(int, date.split('/'))\n    if month == 2 and day > 20:\n        return 'February'\n    elif month == 4 or month == 6 or month == 9 or month == 11:\n        return 'April'\n    elif month == 1 or month == 3 or month == 5 or month == 7:\n        return 'May'\n    elif month == 8 or month == 10 or month == 12:\n        return 'August'\n    else:\n        return 'September'",
+    "ground_truth": "import datetime\ndate_string = input(\"Enter date in mm/dd/yyyy format:\")\ndate = datetime.datetime.strptime(date_string, \"%m/%d/%Y\")\nweekday = date.strftime(\"%A\")\nprint(\"The day for the date\",date_string,\"is\",weekday)"
+  },
+  {
+    "run_id": "20260119_102235",
+    "sample_num": 12,
+    "dataset_index": 3191,
+    "base_model": "Qwen/Qwen2.5-0.5B-Instruct",
+    "adapter_repo": "jonathanyly/qwen2-bpc_new_2_last_final_model",
+    "generation": {
+      "max_new_tokens": 1024,
+      "temperature": 0.1,
+      "top_p": 0.95
+    },
+    "prompt": "<|im_start|>system\nYou are a code refactoring assistant. Respond ONLY with the final refactored code in Python.<|im_end|>\n<|im_start|>user\nOptimize a Python algorithm to find the greatest 2 numbers from a 10000 integers list.\n\nHere is the original code:\n\n```python\nmyList = [1, 5, 3, 7, 4, 7, 8, 9, 2, 10, 6, 8]\n```\nReturn only the transformed code, no explanations.<|im_end|>\n<|im_start|>assistant\n",
+    "user_prompt": "Optimize a Python algorithm to find the greatest 2 numbers from a 10000 integers list.\n\nHere is the original code:\n\n```python\nmyList = [1, 5, 3, 7, 4, 7, 8, 9, 2, 10, 6, 8]\n```\nReturn only the transformed code, no explanations.",
+    "prediction": "def find_greatest_2_numbers(myList):\n    # Sort the list in ascending order\n    myList.sort()\n    \n    # Return the first two elements of the sorted list\n    return myList[0], myList[1]\n\n# Test the function\nmyList = [1, 5, 3, 7, 4, 7, 8, 9, 2, 10, 6, 8]\ngreatest_2 = find_greatest_2_numbers(myList)\nprint(\"The greatest 2 numbers in the list are:\", greatest_2)",
+    "ground_truth": "def get_greatest_2(items):\n max1 = max2 = float('-inf')\n for item in items:\n if item > max1:\n max1, max2 = item, max1\n elif item > max2:\n max2 = item\n return max1, max2\n\nmyList = [1, 5, 3, 7, 4, 7, 8, 9, 2, 10, 6, 8]\nprint('The greatest 2 numbers from the array:', get_greatest_2(myList))\n\nOutput:\nThe greatest 2 numbers from the array: (9, 8)"
+  },
+  {
+    "run_id": "20260119_102235",
+    "sample_num": 13,
+    "dataset_index": 3468,
+    "base_model": "Qwen/Qwen2.5-0.5B-Instruct",
+    "adapter_repo": "jonathanyly/qwen2-bpc_new_2_last_final_model",
+    "generation": {
+      "max_new_tokens": 1024,
+      "temperature": 0.1,
+      "top_p": 0.95
+    },
+    "prompt": "<|im_start|>system\nYou are a code refactoring assistant. Respond ONLY with the final refactored code in Python.<|im_end|>\n<|im_start|>user\nDesign a function to calculate the hamming distance of two strings in Python.\n\nHere is the original code:\n\n```python\nstr1 = \"karolin\"\nstr2 = \"kathrin\"\n```\nReturn only the transformed code, no explanations.<|im_end|>\n<|im_start|>assistant\n",
+    "user_prompt": "Design a function to calculate the hamming distance of two strings in Python.\n\nHere is the original code:\n\n```python\nstr1 = \"karolin\"\nstr2 = \"kathrin\"\n```\nReturn only the transformed code, no explanations.",
+    "prediction": "def hammingDistance(str1, str2):\n    # Initialize count\n    count = 0\n\n    # Iterate over the length of the strings\n    for i in range(len(str1)):\n        if str1[i] != str2[i]:\n            # Increment count if characters are different\n            count += 1\n\n    return count\n\n# Driver Code\nstr1 = \"karolin\"\nstr2 = \"kathrin\"\n\nprint(hammingDistance(str1, str2))",
+    "ground_truth": "def hamming_distance(str1, str2):\n    \"\"\"Calculates the Hamming distance between two strings.\n    Arguments:\n        str1 (str): The first string.\n        str2 (str): The second string.\n    Returns:\n        (int): The Hamming distance.\n    \"\"\"\n    if len(str1) != len(str2):\n        raise ValueError(\"Strings must have the same length\")\n\n    distance = 0\n    for i in range(len(str1)):\n        if str1[i] != str2[i]:\n            distance += 1\n            \n    return distance"
+  },
+  {
+    "run_id": "20260119_102235",
+    "sample_num": 14,
+    "dataset_index": 1949,
+    "base_model": "Qwen/Qwen2.5-0.5B-Instruct",
+    "adapter_repo": "jonathanyly/qwen2-bpc_new_2_last_final_model",
+    "generation": {
+      "max_new_tokens": 1024,
+      "temperature": 0.1,
+      "top_p": 0.95
+    },
+    "prompt": "<|im_start|>system\nYou are a code refactoring assistant. Respond ONLY with the final refactored code in Python.<|im_end|>\n<|im_start|>user\nGenerate a python program that implements the insertion sort algorithm.\n\nHere is the original code:\n\n```python\nNot applicable\n```\nReturn only the transformed code, no explanations.<|im_end|>\n<|im_start|>assistant\n",
+    "user_prompt": "Generate a python program that implements the insertion sort algorithm.\n\nHere is the original code:\n\n```python\nNot applicable\n```\nReturn only the transformed code, no explanations.",
+    "prediction": "def insertion_sort(arr):\n    for i in range(1, len(arr)):\n        key = arr[i]\n        j = i-1\n        while j >=0 and key < arr[j] :\n            arr[j+1] = arr[j]\n            j -= 1\n        arr[j+1] = key\n\narr = [3, 4, 2, 5, 1, 6]\ninsertion_sort(arr)\nprint(arr)",
+    "ground_truth": "def insertionSort(arr): \n    # Traverse through 1 to len(arr) \n    for i in range(1, len(arr)): \n        key = arr[i] \n        j = i-1\n        while j >=0 and key < arr[j] : \n                arr[j+1] = arr[j] \n                j -= 1\n        arr[j+1] = key \n\n# Driver code to test above \narr = [12, 11, 13, 5, 6] \ninsertionSort(arr) \nprint (\"Sorted array is:\") \nfor i in range(len(arr)): \n    print (str(arr[i]) +\" \")"
+  },
+  {
+    "run_id": "20260119_102235",
+    "sample_num": 15,
+    "dataset_index": 2898,
+    "base_model": "Qwen/Qwen2.5-0.5B-Instruct",
+    "adapter_repo": "jonathanyly/qwen2-bpc_new_2_last_final_model",
+    "generation": {
+      "max_new_tokens": 1024,
+      "temperature": 0.1,
+      "top_p": 0.95
+    },
+    "prompt": "<|im_start|>system\nYou are a code refactoring assistant. Respond ONLY with the final refactored code in Python.<|im_end|>\n<|im_start|>user\nWrite a Python program to filter strings linked by commas and return only strings longer than three characters in length.\n\nHere is the original code:\n\n```python\n\"Code,Generation,Task,Instructions\"\n```\nReturn only the transformed code, no explanations.<|im_end|>\n<|im_start|>assistant\n",
+    "user_prompt": "Write a Python program to filter strings linked by commas and return only strings longer than three characters in length.\n\nHere is the original code:\n\n```python\n\"Code,Generation,Task,Instructions\"\n```\nReturn only the transformed code, no explanations.",
+    "prediction": "def filter_long_strings(string):\n    # Split string by commas\n    string_list = string.split(',')\n\n    # Filter strings longer than 3 characters\n    long_strings = [string for string in string_list if len(string) > 3]\n\n    return long_strings\n\n# Test\nstring = \"Code,Generation,Task,Instructions\"\nlong_strings = filter_long_strings(string)\nprint(long_strings)",
+    "ground_truth": "def filter_strings(string):\n    strings = string.split(',')\n    filtered = []\n    for s in strings:\n        if len(s) > 3:\n            filtered.append(s)\n    return filtered\n\nfiltered_strings = filter_strings(\"Code,Generation,Task,Instructions\")\nprint(filtered_strings)"
+  },
+  {
+    "run_id": "20260119_102235",
+    "sample_num": 16,
+    "dataset_index": 2108,
+    "base_model": "Qwen/Qwen2.5-0.5B-Instruct",
+    "adapter_repo": "jonathanyly/qwen2-bpc_new_2_last_final_model",
+    "generation": {
+      "max_new_tokens": 1024,
+      "temperature": 0.1,
+      "top_p": 0.95
+    },
+    "prompt": "<|im_start|>system\nYou are a code refactoring assistant. Respond ONLY with the final refactored code in Python.<|im_end|>\n<|im_start|>user\nGenerate Python code to print the sum of two user-defined variables.\n\nHere is the original code:\n\n```python\nvar1 = 3 \nvar2 = 7\n```\nReturn only the transformed code, no explanations.<|im_end|>\n<|im_start|>assistant\n",
+    "user_prompt": "Generate Python code to print the sum of two user-defined variables.\n\nHere is the original code:\n\n```python\nvar1 = 3 \nvar2 = 7\n```\nReturn only the transformed code, no explanations.",
+    "prediction": "# Print the sum of two user-defined variables\nprint(\"The sum of var1 and var2 is:\", var1 + var2)",
+    "ground_truth": "var1 = 3\nvar2 = 7\n\nsum = var1 + var2\nprint('The sum of var1 and var2 is ' + str(sum)) # prints 'The sum of var1 and var2 is 10'"
+  },
+  {
+    "run_id": "20260119_102235",
+    "sample_num": 17,
+    "dataset_index": 1667,
+    "base_model": "Qwen/Qwen2.5-0.5B-Instruct",
+    "adapter_repo": "jonathanyly/qwen2-bpc_new_2_last_final_model",
+    "generation": {
+      "max_new_tokens": 1024,
+      "temperature": 0.1,
+      "top_p": 0.95
+    },
+    "prompt": "<|im_start|>system\nYou are a code refactoring assistant. Respond ONLY with the final refactored code in Python.<|im_end|>\n<|im_start|>user\nRewrite this C++ loop in Python:\n\nHere is the original code:\n\n```python\nfor(int i=0; i<10; i++) {\n\t\tcout << i;\n\t}\n```\nReturn only the transformed code, no explanations.<|im_end|>\n<|im_start|>assistant\n",
+    "user_prompt": "Rewrite this C++ loop in Python:\n\nHere is the original code:\n\n```python\nfor(int i=0; i<10; i++) {\n\t\tcout << i;\n\t}\n```\nReturn only the transformed code, no explanations.",
+    "prediction": "for i in range(10): \n    print(i)",
+    "ground_truth": "for i in range(10):\n    print(i)"
+  },
+  {
+    "run_id": "20260119_102235",
+    "sample_num": 18,
+    "dataset_index": 2754,
+    "base_model": "Qwen/Qwen2.5-0.5B-Instruct",
+    "adapter_repo": "jonathanyly/qwen2-bpc_new_2_last_final_model",
+    "generation": {
+      "max_new_tokens": 1024,
+      "temperature": 0.1,
+      "top_p": 0.95
+    },
+    "prompt": "<|im_start|>system\nYou are a code refactoring assistant. Respond ONLY with the final refactored code in Python.<|im_end|>\n<|im_start|>user\nWrite a Python program that takes in two lists and returns a merged list with unique elements.\n\nHere is the original code:\n\n```python\nlist1 = [1, 2, 3]\nlist2 = [2, 3, 4]\n```\nReturn only the transformed code, no explanations.<|im_end|>\n<|im_start|>assistant\n",
+    "user_prompt": "Write a Python program that takes in two lists and returns a merged list with unique elements.\n\nHere is the original code:\n\n```python\nlist1 = [1, 2, 3]\nlist2 = [2, 3, 4]\n```\nReturn only the transformed code, no explanations.",
+    "prediction": "def merge_lists(list1, list2):\n    return list(set(list1 + list2))\n\nlist1 = [1, 2, 3]\nlist2 = [2, 3, 4]\n\nmerged_list = merge_lists(list1, list2)\nprint(merged_list)",
+    "ground_truth": "list1 = [1, 2, 3]\nlist2 = [2, 3, 4]\n\nmerged_list = list(set(list1 + list2))\nprint(merged_list) #Output: [1, 2, 3, 4]"
+  },
+  {
+    "run_id": "20260119_102235",
+    "sample_num": 19,
+    "dataset_index": 1071,
+    "base_model": "Qwen/Qwen2.5-0.5B-Instruct",
+    "adapter_repo": "jonathanyly/qwen2-bpc_new_2_last_final_model",
+    "generation": {
+      "max_new_tokens": 1024,
+      "temperature": 0.1,
+      "top_p": 0.95
+    },
+    "prompt": "<|im_start|>system\nYou are a code refactoring assistant. Respond ONLY with the final refactored code in Python.<|im_end|>\n<|im_start|>user\nImplement a solution using Python to analyze text and determine the sentiment of a given text.\n\nHere is the original code:\n\n```python\nText: \"This movie was absolutely amazing!\"\n```\nReturn only the transformed code, no explanations.<|im_end|>\n<|im_start|>assistant\n",
+    "user_prompt": "Implement a solution using Python to analyze text and determine the sentiment of a given text.\n\nHere is the original code:\n\n```python\nText: \"This movie was absolutely amazing!\"\n```\nReturn only the transformed code, no explanations.",
+    "prediction": "import nltk\nfrom nltk.sentiment.vader import SentimentIntensityAnalyzer\n\ntext = \"This movie was absolutely amazing!\"\n\nsid = SentimentIntensityAnalyzer()\nscores = sid.polarity_scores(text)\n\nif scores['compound'] > 0:\n print(\"Positive sentiment\")\nelif scores['compound'] == 0:\n print(\"Neutral sentiment\")\nelse:\n print(\"Negative sentiment\")",
+    "ground_truth": "#Import libraries\nimport nltk\nfrom nltk.sentiment.vader import SentimentIntensityAnalyzer\n\n#Define text\ntext = \"This movie was absolutely amazing!\"\n\n#Create SentimentIntensityAnalyzer\nsia = SentimentIntensityAnalyzer()\n\n#Analyze sentiment\nsentiment_scores = sia.polarity_scores(text)\n \n#Print sentiment scores\nprint(\"{:-<40} {}\".format(text, str(sentiment_scores)))\n\n#Print sentiment label \nif sentiment_scores['compound'] > 0: \n    print(\"Positive\")\nelif sentiment_scores['compound'] == 0: \n    print(\"Neutral\")\nelse: \n    print(\"Negative\")"
+  },
+  {
+    "run_id": "20260119_102235",
+    "sample_num": 20,
+    "dataset_index": 3502,
+    "base_model": "Qwen/Qwen2.5-0.5B-Instruct",
+    "adapter_repo": "jonathanyly/qwen2-bpc_new_2_last_final_model",
+    "generation": {
+      "max_new_tokens": 1024,
+      "temperature": 0.1,
+      "top_p": 0.95
+    },
+    "prompt": "<|im_start|>system\nYou are a code refactoring assistant. Respond ONLY with the final refactored code in Python.<|im_end|>\n<|im_start|>user\nGenerate a Python program that takes an array as an input and prints each element of the array in a new line.\n\nHere is the original code:\n\n```python\n[10, 20, 30, 40]\n```\nReturn only the transformed code, no explanations.<|im_end|>\n<|im_start|>assistant\n",
+    "user_prompt": "Generate a Python program that takes an array as an input and prints each element of the array in a new line.\n\nHere is the original code:\n\n```python\n[10, 20, 30, 40]\n```\nReturn only the transformed code, no explanations.",
+    "prediction": "def print_array(arr):\n    for i in arr:\n        print(i)\n\narr = [10, 20, 30, 40]\nprint_array(arr)",
+    "ground_truth": "arr = [10, 20, 30, 40]\n\nfor num in arr:\n    print(num)"
+  }
+]
