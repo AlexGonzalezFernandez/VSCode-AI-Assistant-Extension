@@ -3,7 +3,7 @@ import torch
 from transformers import AutoModelForCausalLM, AutoTokenizer
 from peft import PeftModel
 
-ADAPTER_NAME = "jonathanyly/qwen2-bpc_fixed_new"
+ADAPTER_NAME = "jonathanyly/qwen2-bpc_new_2_last_final_model"
 BASE_NAME = "Qwen/Qwen2.5-0.5B-Instruct"
 
 if torch.backends.mps.is_available():
