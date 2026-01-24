@@ -167,26 +167,6 @@ function activate(context) {
                         panel.webview.postMessage({ command: 'reply', text: 'Invalid model selection.' });
                         return;
                     }
-                    // explain mode (lokal)
-                    if (userMsg.toLowerCase().includes('explain')) {
-                        if (!originalEditor.document.isClosed) {
-                            const insertPos = selectionRange.start.with(undefined, 0);
-                            const explanationText = '# Explanation: this code prints "Ottawa"\n';
-                            await originalEditor.edit(editBuilder => {
-                                editBuilder.insert(insertPos, explanationText);
-                            });
-                            const explainRange = new vscode.Range(insertPos, insertPos.translate(1, 0));
-                            changeHistory.push({ range: explainRange, oldText: '', newText: explanationText });
-                            originalEditor.setDecorations(changedDecoration, [explainRange]);
-                            panel.webview.postMessage({ command: 'enableRevert', canRevert: true });
-                            panel.webview.postMessage({ command: 'showChangeActions' });
-                        }
-                        panel.webview.postMessage({
-                            command: 'reply',
-                            text: 'Explanation: This snippet simply outputs "Ottawa" to the console.'
-                        });
-                        return;
-                    }
                     // ⇣ BACKEND CALL ⇣
                     try {
                         const originalText = originalEditor.document.getText(selectionRange);
