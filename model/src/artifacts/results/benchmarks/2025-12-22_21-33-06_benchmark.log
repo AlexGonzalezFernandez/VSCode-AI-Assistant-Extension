@@ -1,0 +1,5 @@
+Device: cpu
+Loading base model: Qwen/Qwen2.5-0.5B-Instruct
+Loading finetuned model: jonathanyly/qwen2-bpc
+Warning: Could not load tokenizer from jonathanyly/qwen2-bpc, using fallback: Qwen/Qwen2.5-0.5B-Instruct
+Loading dataset: sahil2801/CodeAlpaca-20k

@@ -1,0 +1,23 @@
+Device: cpu
+Loading base model: Qwen/Qwen2.5-0.5B-Instruct
+Loading finetuned model: jonathanyly/qwen2-bpc
+Warning: Could not load tokenizer from jonathanyly/qwen2-bpc, using fallback: Qwen/Qwen2.5-0.5B-Instruct
+Loading dataset: sahil2801/CodeAlpaca-20k
+Processed 1/10
+Processed 2/10
+Processed 3/10
+Processed 4/10
+Processed 5/10
+Processed 6/10
+Processed 7/10
+Processed 8/10
+Processed 9/10
+Processed 10/10
+
+=== Metrics ===
+Base ROUGE: {'rouge1': np.float64(0.2740181259527732), 'rouge2': np.float64(0.13661904223548452), 'rougeL': np.float64(0.2230524413032956), 'rougeLsum': np.float64(0.26961269850975733)}
+Finetuned ROUGE: {'rouge1': np.float64(0.181601082390221), 'rouge2': np.float64(0.07745488375629853), 'rougeL': np.float64(0.15678334504148553), 'rougeLsum': np.float64(0.17189639514970761)}
+Base BLEU: {'bleu': 0.14802110257473972, 'precisions': [0.2955818294959552, 0.17031934877896054, 0.11657214870825457, 0.0818008877615726], 'brevity_penalty': 1.0, 'length_ratio': 2.0112640801001254, 'translation_length': 1607, 'reference_length': 799}
+Finetuned BLEU: {'bleu': 0.09762143616044384, 'precisions': [0.1933287950987066, 0.0993831391363948, 0.07729468599033816, 0.061153578874218205], 'brevity_penalty': 1.0, 'length_ratio': 1.8385481852315395, 'translation_length': 1469, 'reference_length': 799}
+Avg latency (s) Base: 17.806
+Avg latency (s) Finetuned: 125.673

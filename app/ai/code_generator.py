@@ -1,7 +1,7 @@
 import threading
 from typing import Generator
 from transformers import TextIteratorStreamer
-from ai.model import tokenizer, device, format_prompt, get_model
+from .model import tokenizer, device, format_prompt, get_model
 
 
 class CodeGenerator:
@@ -22,7 +22,17 @@ class CodeGenerator:
             f"Return only the transformed code, no explanations."
         )
 
-    def stream_refactor(self, original_code: str, user_prompt: str) -> Generator[str, None, None]:
+    def stream_refactor(
+        self,
+        original_code: str,
+        user_prompt: str,
+        max_new_tokens: int = 512,
+        temperature: float = 0.0,
+    ) -> Generator[str, None, None]:
+        """
+        Stream the generated refactored code as text chunks.
+        Yields strings (partial text) coming from the TextIteratorStreamer.
+        """
         user_message = self._build_user_message(original_code, user_prompt)
         prompt = format_prompt(self.system_prompt, user_message)
 
@@ -37,14 +47,32 @@ class CodeGenerator:
 
         gen_kwargs = dict(
             **inputs,
-            max_new_tokens=1024,
+            max_new_tokens=max_new_tokens,
             do_sample=False,
-            temperature=0.0,
+            temperature=temperature,
             streamer=streamer,
         )
 
         thread = threading.Thread(target=self.model.generate, kwargs=gen_kwargs)
         thread.start()
 
-        for new_text in streamer:
-            yield new_text
+        try:
+            for new_text in streamer:
+                yield new_text
+        except GeneratorExit:
+            return
+
+    def refactor(
+        self,
+        original_code: str,
+        user_prompt: str,
+        max_new_tokens: int = 512,
+        temperature: float = 0.0,
+    ) -> str:
+        """
+        Non-streaming helper: run generation and return the full generated text.
+        """
+        pieces = []
+        for chunk in self.stream_refactor(original_code, user_prompt, max_new_tokens, temperature):
+            pieces.append(chunk)
+        return "".join(pieces)

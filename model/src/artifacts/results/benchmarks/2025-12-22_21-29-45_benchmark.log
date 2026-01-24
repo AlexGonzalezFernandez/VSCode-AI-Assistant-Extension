@@ -1,0 +1,3 @@
+Device: cpu
+Loading base model: unsloth/qwen2.5-0.5b-unsloth-bnb-4bit
+Loading finetuned model: jonathanyly/qwen2-bpc
