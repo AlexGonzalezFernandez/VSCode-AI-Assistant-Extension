@@ -47,15 +47,12 @@ source ai-refactor/bin/activate  # On Windows: ai-refactor\Scripts\activate
 pip install -r requirements.txt
 ```
 
-### 3. Configure Hugging Face Token
+### 3. Configure Hugging Face Token (Optional)
 
-Create a `.env` file in the project root:
+If you encounter authentication errors or rate limits, create a `.env` file in the project root:
 
 ```bash
 echo "HUGGINGFACE_TOKEN=your_hf_token_here" > .env
-```
-
-Get your token from [Hugging Face Settings](https://huggingface.co/settings/tokens).
 
 ### 4. Set Up VS Code Extension
 
