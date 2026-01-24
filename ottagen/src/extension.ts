@@ -599,517 +599,312 @@ function getWebviewContent(selectedText: string): string {
   <html lang="en" data-theme="dark">
   <head>
     <meta charset="UTF-8" />
-    <meta
-      http-equiv="Content-Security-Policy"
-      content="default-src 'none'; img-src https: data:; script-src 'unsafe-inline' 'unsafe-eval'; style-src 'unsafe-inline';"
-    />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src https: data:; script-src 'unsafe-inline' 'unsafe-eval'; style-src 'unsafe-inline';" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Ottagen Chat</title>
     <style>
       :root {
-        --bg: #0a0e1a;
-        --surface: #151921;
-        --surface2: #1e232e;
-        --surface3: #0f1422;
-        --border: rgba(148,163,184,0.12);
-        --text: #e2e8f0;
-        --text-muted: #94a3b8;
-        --accent: #38bdf8;
-        --accent-hover: #0ea5e9;
-        --success: #22c55e;
-        --warning: #fbbf24;
-        --danger: #f87171;
-
-        --code-bg: rgba(2,6,23,0.65);
-        --code-border: rgba(148,163,184,0.14);
-        --code-text: #e5e7eb;
-        --code-muted: rgba(148,163,184,0.75);
+        /* Apple Obsidian Glass */
+        --bg: #050505;
+        --glass-surface: rgba(30, 30, 30, 0.4);
+        --glass-border: rgba(255, 255, 255, 0.12);
+        --glass-highlight: rgba(255, 255, 255, 0.05);
+        --accent: #0A84FF;
+        --text: #F5F5F7;
+        --text-muted: #A1A1A6;
+        --bubble-user: rgba(10, 132, 255, 0.8);
+        --bubble-system: rgba(255, 255, 255, 0.08);
       }
-      [data-theme="light"] {
-        --bg: #f8fafc;
-        --surface: #ffffff;
-        --surface2: #f1f5f9;
-        --surface3: #eef2ff;
-        --border: rgba(148,163,184,0.25);
-        --text: #0f172a;
-        --text-muted: #64748b;
-        --accent: #0ea5e9;
-        --accent-hover: #0284c7;
-        --success: #16a34a;
-        --warning: #f59e0b;
-        --danger: #ef4444;
 
-        --code-bg: rgba(255,255,255,0.9);
-        --code-border: rgba(15,23,42,0.10);
-        --code-text: #0f172a;
-        --code-muted: rgba(100,116,139,0.85);
+      [data-theme="light"] {
+        /* Apple Arctic Glass */
+        --bg: #F5F5F7;
+        --glass-surface: rgba(255, 255, 255, 0.4);
+        --glass-border: rgba(0, 0, 0, 0.08);
+        --glass-highlight: rgba(255, 255, 255, 0.7);
+        --accent: #007AFF;
+        --text: #1D1D1F;
+        --text-muted: #86868B;
+        --bubble-user: rgba(0, 122, 255, 0.8);
+        --bubble-system: rgba(0, 0, 0, 0.04);
       }
 
       * { box-sizing: border-box; margin: 0; padding: 0; }
-      html, body { height: 100%; overflow: hidden; }
+      
       body {
-        background: var(--bg);
-        font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Inter', sans-serif;
+        background-color: var(--bg);
+        /* El fondo sutil para notar el efecto glassy al hacer scroll */
+        background-image: radial-gradient(circle at 50% -20%, #1e293b 0%, transparent 50%);
+        font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", sans-serif;
         color: var(--text);
-        font-size: 15px;
-        line-height: 1.6;
+        height: 100vh;
+        display: flex;
+        flex-direction: column;
+        overflow: hidden;
       }
 
-      .container { height: 100%; display: flex; flex-direction: column; max-width: 100%; }
-
-      .titlebar {
-        height: 56px;
+      /* --- HEADER GLASSY --- */
+      .header {
+        height: 60px;
         display: flex;
         align-items: center;
         justify-content: space-between;
         padding: 0 24px;
-        background: var(--surface);
-        border-bottom: 1px solid var(--border);
-        flex-shrink: 0;
+        background: var(--glass-surface);
+        backdrop-filter: blur(50px) saturate(210%);
+        -webkit-backdrop-filter: blur(50px) saturate(210%);
+        border-bottom: 0.5px solid var(--glass-border);
+        z-index: 100;
       }
-      .title-left { display:flex; align-items:center; gap:12px; }
-      .title-left strong { font-size: 17px; font-weight: 600; letter-spacing: -0.02em; }
-      .badge {
-        background: var(--surface2);
-        border: 1px solid var(--border);
-        border-radius: 999px;
-        padding: 6px 12px;
-        font-size: 12px;
-        font-weight: 600;
-        color: var(--text-muted);
-      }
-      .title-right { display:flex; align-items:center; gap:12px; }
-      .lang-label { font-size: 13px; color: var(--text-muted); font-weight: 600; }
 
-      .theme-btn {
-        background: var(--surface2);
-        border: 1px solid var(--border);
-        border-radius: 10px;
-        padding: 7px 14px;
-        font-size: 13px;
-        font-weight: 700;
-        color: var(--text);
-        cursor: pointer;
-        transition: all 0.15s ease;
-      }
-      .theme-btn:hover { background: var(--accent); color: var(--bg); border-color: var(--accent); }
+      .header strong { font-size: 16px; letter-spacing: -0.03em; font-weight: 600; }
 
+      /* --- CHAT SCROLL AREA --- */
       .chat {
         flex: 1;
+        overflow-y: auto;
         padding: 24px;
         display: flex;
         flex-direction: column;
-        gap: 16px;
-        overflow-y: auto;
-        background: var(--bg);
-      }
-
-      .bubble {
-        max-width: 85%;
-        padding: 14px 18px;
-        border-radius: 16px;
-        font-size: 14px;
-        line-height: 1.6;
-        word-wrap: break-word;
-        animation: slideIn 0.2s ease;
-      }
-      @keyframes slideIn {
-        from { opacity: 0; transform: translateY(8px); }
-        to { opacity: 1; transform: translateY(0); }
-      }
-      .bubble.system { background: var(--surface); border: 1px solid var(--border); align-self: flex-start; }
-      .bubble.user { background: var(--accent); color: var(--bg); align-self: flex-end; font-weight: 600; }
-
-      .inputs {
-        padding: 18px 24px 22px;
-        border-top: 1px solid var(--border);
-        background: var(--surface);
-        flex-shrink: 0;
-      }
-
-      .revert-row { display:flex; gap:8px; margin-bottom:14px; }
-
-      .revert-btn {
-        background: var(--surface2);
-        border: 1px solid var(--border);
-        border-radius: 12px;
-        padding: 9px 16px;
-        font-size: 13px;
-        font-weight: 700;
-        color: var(--text);
-        cursor: pointer;
-        transition: all 0.15s ease;
-      }
-      .revert-btn:hover:not(:disabled) { background: var(--accent); border-color: var(--accent); color: var(--bg); }
-      .revert-btn:disabled { opacity: 0.4; cursor: not-allowed; }
-
-      .mode-row { display:flex; gap:10px; margin-bottom:12px; align-items:center; flex-wrap:wrap; }
-
-      .btn-outline {
+        gap: 20px;
         background: transparent;
-        border: 1px solid var(--border);
-        border-radius: 12px;
-        padding: 8px 12px;
-        font-size: 13px;
-        font-weight: 800;
-        color: var(--text);
-        cursor: pointer;
-        transition: all 0.15s ease;
       }
-      .btn-outline:hover { background: var(--accent); border-color: var(--accent); color: var(--bg); }
 
-      .pill { margin-left:auto; }
+      /* --- BUBBLES WITH GLASS EFFECT --- */
+      .bubble {
+        max-width: 88%;
+        padding: 14px 18px;
+        border-radius: 20px;
+        font-size: 14px;
+        line-height: 1.5;
+        position: relative;
+        backdrop-filter: blur(10px);
+        -webkit-backdrop-filter: blur(10px);
+        border: 0.5px solid var(--glass-border);
+        transition: all 0.3s ease;
+      }
 
-      .input-row { display:flex; gap:10px; margin-bottom: 10px; }
-      .input-row input {
+      .bubble.system {
+        background: var(--bubble-system);
+        align-self: flex-start;
+        border-bottom-left-radius: 4px;
+      }
+
+      .bubble.user {
+        background: var(--bubble-user);
+        color: white;
+        align-self: flex-end;
+        border-bottom-right-radius: 4px;
+        box-shadow: 0 8px 32px rgba(0, 0, 0, 0.2);
+        border: 0.5px solid rgba(255, 255, 255, 0.2);
+      }
+
+      /* Efecto de brillo al pasar el ratón sobre las burbujas */
+      .bubble:hover {
+        border-color: rgba(255, 255, 255, 0.3);
+        transform: translateY(-1px);
+        background: rgba(255, 255, 255, 0.12);
+      }
+
+      code-block {
+        display: block;
+        font-family: "SF Mono", Menlo, monospace;
+        font-size: 11px;
+        background: rgba(0, 0, 0, 0.3);
+        padding: 12px;
+        border-radius: 12px;
+        margin-top: 10px;
+        border: 0.5px solid var(--glass-border);
+        color: #8be9fd;
+      }
+
+      /* --- FOOTER / DOCK GLASS --- */
+      .footer {
+        padding: 20px 24px 30px;
+        background: var(--glass-surface);
+        backdrop-filter: blur(60px) saturate(200%);
+        -webkit-backdrop-filter: blur(60px) saturate(200%);
+        border-top: 0.5px solid var(--glass-border);
+      }
+
+      .input-glass-container {
+        display: flex;
+        align-items: center;
+        background: rgba(255, 255, 255, 0.05);
+        border: 0.5px solid var(--glass-border);
+        border-radius: 16px;
+        padding: 6px 8px;
+        box-shadow: inset 0 0 10px rgba(0,0,0,0.1);
+        transition: all 0.2s ease;
+      }
+
+      .input-glass-container:focus-within {
+        background: rgba(255, 255, 255, 0.1);
+        border-color: var(--accent);
+      }
+
+      .input-glass-container input {
         flex: 1;
-        background: var(--bg);
-        border: 1px solid var(--border);
-        border-radius: 14px;
-        padding: 12px 16px;
+        background: transparent;
+        border: none;
+        padding: 10px;
         color: var(--text);
         font-size: 14px;
         outline: none;
-        transition: all 0.15s ease;
       }
-      .input-row input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.12); }
-      .input-row input::placeholder { color: var(--text-muted); }
 
-      .input-row button {
+      .send-btn {
         background: var(--accent);
+        color: white;
         border: none;
-        border-radius: 14px;
-        padding: 12px 26px;
-        color: var(--bg);
-        font-weight: 900;
-        font-size: 14px;
+        width: 32px;
+        height: 32px;
+        border-radius: 10px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
         cursor: pointer;
-        transition: all 0.15s ease;
+        transition: transform 0.2s;
       }
-      .input-row button:hover { background: var(--accent-hover); transform: translateY(-1px); box-shadow: 0 6px 16px rgba(56, 189, 248, 0.25); }
-      .input-row button:active { transform: translateY(0); }
+      .send-btn:hover { transform: scale(1.05); background: var(--accent-hover); }
 
-      .footer-hint {
-        display:flex;
-        justify-content: space-between;
-        align-items:center;
-        font-size: 12px;
-        color: var(--text-muted);
+      /* --- SEGMENTED CONTROL (GLASSY) --- */
+      .segmented {
+        display: flex;
+        background: rgba(120, 120, 128, 0.12);
+        padding: 3px;
+        border-radius: 12px;
+        margin-bottom: 16px;
       }
 
-      /* ---------- Compare Modal (nicer) ---------- */
+      .segmented button {
+        flex: 1;
+        background: transparent;
+        border: none;
+        color: var(--text);
+        padding: 6px 0;
+        font-size: 11px;
+        font-weight: 600;
+        border-radius: 9px;
+        cursor: pointer;
+        transition: all 0.2s;
+      }
+
+      .segmented button.active {
+        background: rgba(255, 255, 255, 0.15);
+        backdrop-filter: blur(10px);
+        box-shadow: 0 2px 8px rgba(0,0,0,0.2);
+      }
+
+      /* --- MODAL FULL GLASS --- */
       .modalBackdrop {
-        display:none;
+        display: none;
         position: fixed;
         inset: 0;
-        background: rgba(0,0,0,0.55);
-        backdrop-filter: blur(8px);
-        z-index: 999;
-        padding: 22px;
+        background: rgba(0, 0, 0, 0.4);
+        backdrop-filter: blur(25px);
+        -webkit-backdrop-filter: blur(25px);
+        z-index: 1000;
+        padding: 40px;
       }
 
       .modal {
+        background: rgba(25, 25, 25, 0.6);
         height: 100%;
-        max-height: 100%;
         width: 100%;
-        max-width: 1180px;
+        max-width: 1200px;
         margin: 0 auto;
-        background: linear-gradient(180deg, var(--surface), var(--surface2));
-        border: 1px solid var(--border);
-        border-radius: 20px;
+        border-radius: 28px;
+        border: 0.5px solid rgba(255, 255, 255, 0.2);
+        display: flex;
+        flex-direction: column;
         overflow: hidden;
-        display:flex;
-        flex-direction: column;
-        box-shadow: 0 18px 60px rgba(0,0,0,0.45);
+        box-shadow: 0 40px 100px rgba(0,0,0,0.6);
       }
 
-      .modalHeader {
-        padding: 14px 16px;
-        border-bottom: 1px solid var(--border);
-        display:flex;
-        align-items:center;
-        justify-content: space-between;
-        gap: 10px;
-      }
-
-      .modalHeaderLeft {
-        display:flex;
-        flex-direction: column;
-        gap: 2px;
-      }
-
-      .modalTitle {
-        font-size: 14px;
-        font-weight: 900;
-        letter-spacing: -0.01em;
-      }
-
-      .modalSub {
-        font-size: 12px;
-        color: var(--text-muted);
-        font-weight: 700;
-      }
-
-      .modalHeaderRight {
-        display:flex;
-        gap: 10px;
-        align-items:center;
-      }
-
-      .chip {
-        display:inline-flex;
-        align-items:center;
-        gap: 8px;
-        padding: 7px 10px;
-        border-radius: 999px;
-        border: 1px solid var(--border);
-        background: var(--surface3);
-        font-size: 12px;
-        font-weight: 800;
-        color: var(--text-muted);
-      }
-
-      .chipDot {
-        width: 8px;
-        height: 8px;
-        border-radius: 999px;
-        background: var(--accent);
-      }
-
-      .modalBody {
-        flex: 1;
-        min-height: 0;
-        display:grid;
-        grid-template-columns: 1fr 1fr;
-      }
-
-      .pane {
-        display:flex;
-        flex-direction: column;
-        min-height: 0;
-      }
-
-      .pane + .pane {
-        border-left: 1px solid var(--border);
-      }
-
-      .paneHead {
-        position: sticky;
-        top: 0;
-        z-index: 2;
-        padding: 12px 14px;
-        border-bottom: 1px solid var(--border);
-        background: linear-gradient(180deg, rgba(255,255,255,0.02), rgba(255,255,255,0.00));
-        display:flex;
+      .modal-header {
+        padding: 20px 24px;
+        background: rgba(255, 255, 255, 0.03);
+        border-bottom: 0.5px solid var(--glass-border);
+        display: flex;
         justify-content: space-between;
         align-items: center;
-        gap: 10px;
       }
 
-      .paneTitle {
-        display:flex;
-        flex-direction: column;
-        gap: 2px;
-      }
-
-      .paneTitle strong {
-        font-size: 13px;
-        font-weight: 900;
-      }
-
-      .paneTitle span {
-        font-size: 12px;
-        color: var(--text-muted);
-        font-weight: 700;
-      }
-
-      .applyBtn {
-        background: rgba(56, 189, 248, 0.15);
-        border: 1px solid rgba(56, 189, 248, 0.35);
-        color: var(--text);
-        border-radius: 12px;
-        padding: 8px 12px;
-        cursor: pointer;
-        font-weight: 900;
-        font-size: 12px;
-        transition: all 0.15s ease;
-      }
-      .applyBtn:hover {
-        background: var(--accent);
-        border-color: var(--accent);
-        color: var(--bg);
-        transform: translateY(-1px);
-      }
-
-      .codeWrap {
-        flex: 1;
-        min-height: 0;
-        overflow: auto;
-        background: var(--code-bg);
-      }
-
-      .codeTable {
-        width: 100%;
-        border-collapse: collapse;
-        font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-        font-size: 12px;
-        color: var(--code-text);
-        table-layout: fixed;
-      }
-
-      .ln {
-        width: 56px;
-        text-align: right;
-        padding: 0 10px;
-        color: var(--code-muted);
-        user-select: none;
-        border-right: 1px solid var(--code-border);
-        background: rgba(2,6,23,0.35);
-        position: sticky;
-        left: 0;
-      }
-
-      .codeLine {
-        padding: 0 12px;
-        white-space: pre;
-        overflow: hidden;
-        text-overflow: ellipsis;
-      }
-
-      tr.lineRow:hover td {
-        background: rgba(148,163,184,0.08);
-      }
-
-      tr.diffLeft td.codeLine {
-        background: rgba(248,113,113,0.12);
-      }
-
-      tr.diffRight td.codeLine {
-        background: rgba(34,197,94,0.12);
-      }
-
-      .modalFooter {
-        padding: 12px 14px;
-        border-top: 1px solid var(--border);
-        display:flex;
-        align-items:center;
-        justify-content: space-between;
-        gap: 10px;
-      }
-
-      .muted { font-size: 12px; color: var(--text-muted); font-weight: 700; }
-
-      .ghostBtn {
+      .revert-pill {
         background: transparent;
-        border: 1px solid var(--border);
-        border-radius: 12px;
-        padding: 8px 12px;
+        color: var(--text-muted);
+        border: 1px solid var(--glass-border);
+        padding: 6px 12px;
+        border-radius: 10px;
+        font-size: 11px;
+        font-weight: 700;
         cursor: pointer;
-        font-weight: 900;
-        font-size: 12px;
-        color: var(--text);
-        transition: all 0.15s ease;
+        transition: all 0.2s;
       }
-      .ghostBtn:hover {
-        background: var(--surface3);
-      }
+      .revert-pill:hover:not(:disabled) { border-color: var(--accent); color: var(--accent); }
+
+      ::-webkit-scrollbar { width: 5px; }
+      ::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.1); border-radius: 10px; }
+
     </style>
   </head>
   <body>
-    <div class="container">
-      <div class="titlebar">
-        <div class="title-left">
-          <strong>Ottagen Chat</strong>
-          <span class="badge">Code Selected</span>
-        </div>
-        <div class="title-right">
-          <div class="lang-label" id="langLabel">Unknown file</div>
-          <button id="themeBtn" class="theme-btn">☀️ Light</button>
-        </div>
+    <div class="header">
+      <div style="display:flex; align-items:center; gap:8px;">
+        <div style="width:12px; height:12px; border-radius:50%; background:#FF5F56;"></div>
+        <strong>Ottagen AI</strong>
       </div>
+      <span class="badge" id="langLabel">Python</span>
+    </div>
 
-      <div class="chat" id="chat">
-        <div class="bubble system">
-          <strong>Selected code:</strong><br/>
-          <code style="display:block; margin-top:8px; opacity:0.85; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;">${escapedSelectedText}</code>
-        </div>
-        <div class="bubble system">
-          💡 <strong>Tip:</strong> Type <code>explain</code> to add comments, or send your prompt to refactor the code.
-        </div>
-      </div>
-
-      <div class="inputs">
-        <div class="revert-row">
-          <button class="revert-btn" id="revertBtn" disabled>↶ Revert</button>
-        </div>
-
-        <div class="mode-row">
-          <span style="font-size:13px; color: var(--text-muted); font-weight:800;">Model</span>
-          <button id="btnFT" class="btn-outline" style="border-color: var(--accent);">Finetuned</button>
-          <button id="btnBase" class="btn-outline">Base</button>
-          <button id="btnBoth" class="btn-outline">Compare</button>
-          <span id="modePill" class="badge pill">finetuned</span>
-        </div>
-
-        <div class="input-row">
-          <input id="msgInput" type="text" placeholder="Describe what you want to do with this code..." autocomplete="off" />
-          <button id="sendBtn" type="button">Send</button>
-        </div>
-
-        <div class="footer-hint">
-          <span>Press <strong>Enter</strong> to send</span>
-          <span style="opacity:.7;">Powered by Ottagen</span>
-        </div>
+    <div class="chat" id="chat">
+      <div class="bubble system">
+        <strong>Context Analysis:</strong>
+        <code-block>${escapedSelectedText}</code-block>
       </div>
     </div>
 
-    <!-- Compare Modal -->
+    <div class="footer">
+      <div class="segmented">
+        <button id="btnFT" class="active">Finetuned</button>
+        <button id="btnBase">Base</button>
+        <button id="btnBoth">Compare</button>
+      </div>
+
+      <div class="input-glass-container">
+        <input id="msgInput" type="text" placeholder="What should I do?" autocomplete="off" />
+        <button id="sendBtn" class="send-btn">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="19" x2="12" y2="5"></line><polyline points="5 12 12 5 19 12"></polyline></svg>
+        </button>
+      </div>
+
+      <div style="display:flex; justify-content:space-between; margin-top:12px;">
+        <button id="revertBtn" class="revert-pill" disabled>Revert Change</button>
+        <button id="themeBtn" style="background:transparent; border:none; color:var(--text-muted); font-size:11px; cursor:pointer;">Light/Dark</button>
+      </div>
+    </div>
+
+    <!-- Modal Compare -->
     <div id="cmpBackdrop" class="modalBackdrop">
       <div class="modal">
-        <div class="modalHeader">
-          <div class="modalHeaderLeft">
-            <div class="modalTitle">Compare outputs</div>
-            <div class="modalSub">Base vs Finetuned • Apply whichever is best</div>
-          </div>
-
-          <div class="modalHeaderRight">
-            <span class="chip"><span class="chipDot"></span><span id="cmpStats">—</span></span>
-            <button id="cmpClose" class="ghostBtn">Close</button>
-          </div>
+        <div class="modal-header">
+          <strong style="font-size:18px;">Compare Implementations</strong>
+          <button id="cmpClose" style="background:rgba(255,255,255,0.1); border:none; color:white; width:30px; height:30px; border-radius:50%; cursor:pointer;">&times;</button>
         </div>
-
-        <div class="modalBody">
-          <div class="pane">
-            <div class="paneHead">
-              <div class="paneTitle">
-                <strong>Base</strong>
-                <span id="baseMeta">model: base</span>
-              </div>
-              <button id="applyBase" class="applyBtn">Apply Base</button>
+        <div style="display:grid; grid-template-columns: 1fr 1fr; flex:1; overflow:hidden;">
+          <div class="code-pane" style="padding:20px; overflow-y:auto;">
+            <div style="display:flex; justify-content:space-between; margin-bottom:15px;">
+              <span style="font-weight:800; opacity:0.5;">BASE</span>
+              <button id="applyBase" class="revert-pill" style="background:var(--accent); color:white; border:none;">Apply</button>
             </div>
-            <div class="codeWrap">
-              <table class="codeTable" id="baseTable"></table>
-            </div>
+            <pre id="baseTable" style="font-family:'SF Mono',monospace; font-size:11px; color:#ff79c6;"></pre>
           </div>
-
-          <div class="pane">
-            <div class="paneHead">
-              <div class="paneTitle">
-                <strong>Finetuned</strong>
-                <span id="ftMeta">model: finetuned</span>
-              </div>
-              <button id="applyFT" class="applyBtn">Apply Finetuned</button>
+          <div class="code-pane" style="padding:20px; overflow-y:auto; border-left:0.5px solid var(--glass-border); background: rgba(255,255,255,0.02);">
+            <div style="display:flex; justify-content:space-between; margin-bottom:15px;">
+              <span style="font-weight:800; color:var(--accent);">FINETUNED</span>
+              <button id="applyFT" class="revert-pill" style="background:var(--accent); color:white; border:none;">Apply</button>
             </div>
-            <div class="codeWrap">
-              <table class="codeTable" id="ftTable"></table>
-            </div>
-          </div>
-        </div>
-
-        <div class="modalFooter">
-          <div class="muted">Line highlighting uses a simple line-by-line diff (fast + readable).</div>
-          <div style="display:flex; gap:10px;">
-            <button id="toggleDiff" class="ghostBtn">Toggle diff</button>
+            <pre id="ftTable" style="font-family:'SF Mono',monospace; font-size:11px; color:#50fa7b;"></pre>
           </div>
         </div>
       </div>
@@ -1118,238 +913,88 @@ function getWebviewContent(selectedText: string): string {
     <script>
       (function() {
         const vscode = acquireVsCodeApi();
-
         let modelVariant = 'finetuned';
-        let lastBase = '';
-        let lastFT = '';
-        let diffOn = true;
-
-        function escapeHtml(text) {
-          const div = document.createElement('div');
-          div.textContent = text;
-          return div.innerHTML;
-        }
-
-        function addBubble(text, from) {
-          const chat = document.getElementById('chat');
-          const div = document.createElement('div');
-          div.className = 'bubble ' + from;
-          div.innerHTML = text;
-          chat.appendChild(div);
-          chat.scrollTop = chat.scrollHeight;
-        }
+        let lastBase = '', lastFT = '';
 
         function setMode(next) {
           modelVariant = next;
-          document.getElementById('modePill').textContent = next;
-
-          const btnFT = document.getElementById('btnFT');
-          const btnBase = document.getElementById('btnBase');
-          const btnBoth = document.getElementById('btnBoth');
-
-          btnFT.style.borderColor = next === 'finetuned' ? 'var(--accent)' : 'var(--border)';
-          btnBase.style.borderColor = next === 'base' ? 'var(--accent)' : 'var(--border)';
-          btnBoth.style.borderColor = next === 'both' ? 'var(--accent)' : 'var(--border)';
+          document.querySelectorAll('.segmented button').forEach(b => b.classList.remove('active'));
+          if(next === 'finetuned') document.getElementById('btnFT').classList.add('active');
+          if(next === 'base') document.getElementById('btnBase').classList.add('active');
+          if(next === 'both') document.getElementById('btnBoth').classList.add('active');
         }
 
-        function sendMessage() {
-          const input = document.getElementById('msgInput');
-          const val = input.value.trim();
-          if (!val) return;
+        document.getElementById('btnFT').onclick = () => setMode('finetuned');
+        document.getElementById('btnBase').onclick = () => setMode('base');
+        document.getElementById('btnBoth').onclick = () => setMode('both');
 
-          addBubble(escapeHtml(val), 'user');
-          vscode.postMessage({ command: 'send', text: val, modelVariant });
+        const input = document.getElementById('msgInput');
+        document.getElementById('sendBtn').onclick = () => {
+          if(!input.value.trim()) return;
+          const msg = input.value;
+          const chat = document.getElementById('chat');
+          const div = document.createElement('div');
+          div.className = 'bubble user';
+          div.textContent = msg;
+          chat.appendChild(div);
+          chat.scrollTop = chat.scrollHeight;
+          vscode.postMessage({ command: 'send', text: msg, modelVariant });
           input.value = '';
-        }
+        };
 
-        function normalizeCode(text) {
-          return (text || '').replace(/\\r\\n/g, '\\n').replace(/\\r/g, '\\n');
-        }
+        input.onkeypress = (e) => { if(e.key === 'Enter') document.getElementById('sendBtn').click(); };
 
-        function buildCodeTable(tableEl, lines, diffMask, isRight) {
-          let html = '';
-          for (let i = 0; i < lines.length; i++) {
-            const ln = i + 1;
-            const lineText = lines[i] ?? '';
-            const isDiff = diffMask[i] === true;
+        document.getElementById('themeBtn').onclick = () => {
+          const html = document.documentElement;
+          html.setAttribute('data-theme', html.getAttribute('data-theme') === 'dark' ? 'light' : 'dark');
+        };
 
-            const diffClass = (!diffOn || !isDiff)
-              ? ''
-              : (isRight ? 'diffRight' : 'diffLeft');
+        document.getElementById('revertBtn').onclick = () => vscode.postMessage({ command: 'revert' });
+        document.getElementById('cmpClose').onclick = () => document.getElementById('cmpBackdrop').style.display = 'none';
 
-            html += \`
-              <tr class="lineRow \${diffClass}">
-                <td class="ln">\${ln}</td>
-                <td class="codeLine">\${escapeHtml(lineText)}</td>
-              </tr>
-            \`;
-          }
-          tableEl.innerHTML = html;
-        }
-
-        function computeDiffMask(aLines, bLines) {
-          const max = Math.max(aLines.length, bLines.length);
-          const aMask = new Array(max).fill(false);
-          const bMask = new Array(max).fill(false);
-
-          for (let i = 0; i < max; i++) {
-            const A = aLines[i] ?? '';
-            const B = bLines[i] ?? '';
-            if (A !== B) {
-              aMask[i] = true;
-              bMask[i] = true;
-            }
-          }
-
-          const changed = aMask.filter(Boolean).length;
-          return { aMask, bMask, changed, max };
-        }
-
-        function showCompare(baseText, ftText) {
-          lastBase = normalizeCode(baseText);
-          lastFT = normalizeCode(ftText);
-
-          const baseLines = lastBase.split('\\n');
-          const ftLines = lastFT.split('\\n');
-
-          const { aMask, bMask, changed, max } = computeDiffMask(baseLines, ftLines);
-
-          const baseTable = document.getElementById('baseTable');
-          const ftTable = document.getElementById('ftTable');
-
-          buildCodeTable(baseTable, baseLines, aMask, false);
-          buildCodeTable(ftTable, ftLines, bMask, true);
-
-          document.getElementById('cmpStats').textContent = \`\${changed} changed line(s) • \${max} line(s)\`;
-
-          document.getElementById('cmpBackdrop').style.display = 'block';
-        }
-
-        function hideCompare() {
-          document.getElementById('cmpBackdrop').style.display = 'none';
-        }
-
-        window.addEventListener('DOMContentLoaded', function() {
-          const input = document.getElementById('msgInput');
-          const sendBtn = document.getElementById('sendBtn');
-          const revertBtn = document.getElementById('revertBtn');
-          const themeBtn = document.getElementById('themeBtn');
-
-          document.getElementById('btnFT').addEventListener('click', () => setMode('finetuned'));
-          document.getElementById('btnBase').addEventListener('click', () => setMode('base'));
-          document.getElementById('btnBoth').addEventListener('click', () => setMode('both'));
-
-          document.getElementById('cmpClose').addEventListener('click', hideCompare);
-
-          // click outside modal closes
-          document.getElementById('cmpBackdrop').addEventListener('click', (e) => {
-            if (e.target && e.target.id === 'cmpBackdrop') hideCompare();
-          });
-
-          document.getElementById('applyBase').addEventListener('click', () => {
-            vscode.postMessage({ command: 'applyProposal', text: lastBase });
-            hideCompare();
-          });
-
-          document.getElementById('applyFT').addEventListener('click', () => {
-            vscode.postMessage({ command: 'applyProposal', text: lastFT });
-            hideCompare();
-          });
-
-          document.getElementById('toggleDiff').addEventListener('click', () => {
-            diffOn = !diffOn;
-            showCompare(lastBase, lastFT);
-          });
-
-          sendBtn.addEventListener('click', function(e) {
-            e.preventDefault();
-            sendMessage();
-          });
-
-          input.addEventListener('keypress', function(e) {
-            if (e.key === 'Enter') {
-              e.preventDefault();
-              sendMessage();
-            }
-          });
-
-          revertBtn.addEventListener('click', function() {
-            vscode.postMessage({ command: 'revert' });
-          });
-
-          themeBtn.addEventListener('click', function() {
-            const html = document.documentElement;
-            const current = html.getAttribute('data-theme') || 'dark';
-            const next = current === 'dark' ? 'light' : 'dark';
-            html.setAttribute('data-theme', next);
-            themeBtn.textContent = next === 'dark' ? '☀️ Light' : '🌙 Dark';
-          });
-
-          setMode('finetuned');
-          input.focus();
-        });
-
-        window.addEventListener('message', function(event) {
-          const message = event.data;
-
-          if (message.command === 'reply') {
-            addBubble(escapeHtml(message.text), 'system');
-          }
-
-          if (message.command === 'setLang') {
-            document.getElementById('langLabel').textContent = message.lang;
-          }
-
-          if (message.command === 'enableRevert') {
-            const revertBtn = document.getElementById('revertBtn');
-            revertBtn.disabled = !message.canRevert;
-            revertBtn.style.opacity = message.canRevert ? '1' : '0.4';
-            revertBtn.style.cursor = message.canRevert ? 'pointer' : 'not-allowed';
-          }
-
-          if (message.command === 'showCompare') {
-            showCompare(message.base || '', message.finetuned || '');
-          }
-
-          if (message.command === 'showChangeActions') {
+        window.addEventListener('message', event => {
+          const m = event.data;
+          if(m.command === 'reply') {
             const chat = document.getElementById('chat');
-
             const div = document.createElement('div');
             div.className = 'bubble system';
-            div.style.borderColor = 'rgba(251, 191, 36, 0.45)';
-            div.style.background = 'rgba(251, 191, 36, 0.08)';
-
-            div.innerHTML = '<strong>✅ Code updated.</strong><div style="margin-top: 8px;">Do you want to keep this change?</div>';
-
-            const actions = document.createElement('div');
-            actions.className = 'proposal-actions';
-
-            const acceptBtn = document.createElement('button');
-            acceptBtn.className = 'btn-outline';
-            acceptBtn.style.cssText = 'background: var(--success); color: white; border-color: var(--success);';
-            acceptBtn.textContent = '✓ Accept change';
-            acceptBtn.addEventListener('click', function() {
-              vscode.postMessage({ command: 'acceptLastChange' });
-              div.remove();
-            });
-
-            const rejectBtn = document.createElement('button');
-            rejectBtn.className = 'btn-outline';
-            rejectBtn.style.cssText = 'background: var(--warning); color: white; border-color: var(--warning);';
-            rejectBtn.textContent = '✕ Reject change';
-            rejectBtn.addEventListener('click', function() {
-              vscode.postMessage({ command: 'rejectLastChange' });
-              div.remove();
-            });
-
-            actions.appendChild(acceptBtn);
-            actions.appendChild(rejectBtn);
-            div.appendChild(actions);
-
+            div.textContent = m.text;
             chat.appendChild(div);
             chat.scrollTop = chat.scrollHeight;
           }
+          if(m.command === 'setLang') document.getElementById('langLabel').textContent = m.lang.toUpperCase();
+          if(m.command === 'enableRevert') {
+            document.getElementById('revertBtn').disabled = !m.canRevert;
+          }
+          if(m.command === 'showCompare') {
+            lastBase = m.base; lastFT = m.finetuned;
+            document.getElementById('baseTable').textContent = m.base;
+            document.getElementById('ftTable').textContent = m.finetuned;
+            document.getElementById('cmpBackdrop').style.display = 'block';
+          }
+          if(m.command === 'showChangeActions') {
+            const chat = document.getElementById('chat');
+            const div = document.createElement('div');
+            div.className = 'bubble system';
+            div.style.borderLeft = '4px solid var(--accent)';
+            div.innerHTML = '<strong>Update Ready</strong><div style="display:flex; gap:8px; margin-top:10px;">' +
+              '<button style="background:var(--accent); color:white; border:none; padding:8px 15px; border-radius:10px; font-weight:700; cursor:pointer;" id="aB">Keep</button>' +
+              '<button style="background:rgba(255,255,255,0.1); color:var(--text); border:none; padding:8px 15px; border-radius:10px; font-weight:700; cursor:pointer;" id="rB">Undo</button></div>';
+            chat.appendChild(div);
+            div.querySelector('#aB').onclick = () => { vscode.postMessage({ command: 'acceptLastChange' }); div.remove(); };
+            div.querySelector('#rB').onclick = () => { vscode.postMessage({ command: 'rejectLastChange' }); div.remove(); };
+            chat.scrollTop = chat.scrollHeight;
+          }
         });
+
+        document.getElementById('applyBase').onclick = () => {
+          vscode.postMessage({ command: 'applyProposal', text: lastBase });
+          document.getElementById('cmpBackdrop').style.display = 'none';
+        };
+        document.getElementById('applyFT').onclick = () => {
+          vscode.postMessage({ command: 'applyProposal', text: lastFT });
+          document.getElementById('cmpBackdrop').style.display = 'none';
+        };
       })();
     </script>
   </body>
