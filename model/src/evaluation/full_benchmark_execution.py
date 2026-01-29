@@ -21,9 +21,8 @@ MAX_SEQ_LENGTH = 2048
 MAX_NEW_TOKENS = 256
 
 SYSTEM_PROMPT = "You are a helpful Python programming assistant."
-
-TEMPERATURES = [0.0, 0.3, 0.7, 1.0, 1.3]
-SAMPLES_PER_TEMP = 5
+NUM_SAMPLES = 1
+TEMPERATURES = [0.2]
 
 OUT_JSON = "full_benchmark_results.json"
 
@@ -221,7 +220,8 @@ def extract_func_code(text: str) -> str:
 # =========================
 def run_benchmark():
     results = defaultdict(lambda: defaultdict(lambda: defaultdict(int)))
-
+    topic_results = defaultdict(
+    lambda: defaultdict(lambda: {"success": 0, "total": 0}))
     total_tasks = len(tasks)
 
     for task_idx, user_prompt in tasks.items():
@@ -236,12 +236,13 @@ def run_benchmark():
             print(f"\n▶ MODEL: {model_name.upper()}")
 
             for temp in TEMPERATURES:
-                print(f"  🔥 Temperature = {temp} | Generating {SAMPLES_PER_TEMP} samples at once...")
+                
+                print(f"  🔥 Temperature = {temp} | Generating {NUM_SAMPLES} samples at once...")
 
-                batch_responses = generate_batched(model, prompt, temp, SAMPLES_PER_TEMP)
+                batch_responses = generate_batched(model, prompt, temp, NUM_SAMPLES)
 
                 for sample_idx, generated_raw in enumerate(batch_responses, 1):
-                    print(f"    ➤ Processing Sample {sample_idx}/{SAMPLES_PER_TEMP}", end=" ")
+                    print(f"    ➤ Processing Sample {sample_idx}/{NUM_SAMPLES}", end=" ")
                     clean_code = extract_raw_code(generated_raw)
                     func_code = extract_func_code(clean_code)
                     syntax_ok = check_syntax(clean_code)
@@ -254,6 +255,12 @@ def run_benchmark():
                             task_index=task_idx,
                             test_registry=TASK_TESTS,
                         )    
+                    if task_idx in TASK_TESTS:
+                        topic = TASK_TESTS[task_idx]["topic"]
+                        
+                        topic_results[model_name][topic]["total"] += len(TASK_TESTS[task_idx]["tests"])
+                        topic_results[model_name][topic]["success"] += passed
+
                     print("-" * 40)
                     print(f"GENERATED CODE:\n{func_code}")
                     print("-" * 40)
@@ -292,6 +299,21 @@ def run_benchmark():
                 "unit_tests_total": results[model][temp].get("unit_total", 0),
                 "total_samples": total,
             }
+            summary["topic_wise"] = {}
+            # -------------------------
+    # TOPIC-WISE SUMMARY
+    # -------------------------
+    summary["topic_wise"] = {}
+
+    for model_name, topics in topic_results.items():
+        summary["topic_wise"][model_name] = {}
+        for topic, stats in topics.items():
+            summary["topic_wise"][model_name][topic] = {
+                "passed": stats["success"],
+                "total": stats["total"]
+            }
+
+
 
     with open(OUT_JSON, "w") as f:
         json.dump(summary, f, indent=2)
