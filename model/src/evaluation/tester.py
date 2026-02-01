@@ -1,6 +1,5 @@
 # tester.py
 import ast
-from typing import Optional
         
 def get_first_function_name(code: str) -> str | None:
     """
