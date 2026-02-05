@@ -244,6 +244,3 @@ Edit `ottagen/package.json` to modify:
 - **Extension:** TypeScript, VS Code Extension API
 - **Model:** Fine-tuned Qwen 2.5 (0.5B) from `jonathanyly/qwen2-bpc_new_2_last_final_model`
 
----
-
-[Add contributors here]
