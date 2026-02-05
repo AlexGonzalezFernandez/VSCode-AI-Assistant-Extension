@@ -18,6 +18,9 @@ ottawa/
 │   ├── ai/                # AI model handlers
 │   ├── routes.py          # API endpoints
 │   └── templates/         # Web UI
+├── model/               
+│   ├── final_evaluation/  # Contains all files for the final evaluation
+│   └── final_training/    # Contains all files for the final finetuning (incl. hyperparam and overfitting)
 ├── ottagen/               # VS Code extension
 │   └── src/
 │       └── extension.ts   # Extension entry point
@@ -181,11 +184,7 @@ npm install
 
 Ensure you're running the backend from the project root:
 ```bash
-# ✅ Correct (from ottawa/ directory)
 python run.py
-
-# ❌ Wrong
-cd app && python run.py
 ```
 
 ### Extension Not Loading in VS Code
@@ -213,7 +212,7 @@ cat .env
 
 ### Slow Inference
 
-The extension uses the `jonathanyly/qwen2-bpc` model (fine-tuned Qwen 2.5 0.5B):
+The extension uses the `jonathanyly/qwen2-bpc_new_2_last_final_model` model (fine-tuned Qwen 2.5 0.5B):
 - **CPU:** Inference takes 5-30 seconds per request
 - **GPU:** Much faster (1-5 seconds)
 
@@ -226,7 +225,7 @@ If too slow, you can modify `app/ai/code_generator.py` to use a smaller model or
 ### Backend Settings
 
 Edit `app/ai/code_generator.py` to change:
-- Model ID (currently `jonathanyly/qwen2-bpc`)
+- Model ID (currently `jonathanyly/qwen2-bpc_new_2_last_final_model`)
 - Generation parameters (temperature, max_tokens)
 - Server port (default: 5000)
 
@@ -243,14 +242,8 @@ Edit `ottagen/package.json` to modify:
 
 - **Backend:** Flask, PyTorch, Transformers
 - **Extension:** TypeScript, VS Code Extension API
-- **Model:** Fine-tuned Qwen 2.5 (0.5B) from `jonathanyly/qwen2-bpc`
+- **Model:** Fine-tuned Qwen 2.5 (0.5B) from `jonathanyly/qwen2-bpc_new_2_last_final_model`
 
 ---
-
-## License
-
-[Add your license here]
-
-## Contributors
 
 [Add contributors here]
